@@ -36,6 +36,10 @@ import { AchievementsPage } from '@/pages/AchievementsPage';
 import { AdminConsole } from '@/pages/AdminConsole';
 
 const WATCH_COMPLETION_RATIO = 0.95;
+// غياب مرصود (إخفاء/blur) أقصر من هذا يُعدّ وميضًا وهميًا فقط؛ أي غياب أطول يُقيَّم ويُشعَر المستخدم إن كان مبكرًا.
+const MIN_AWAY_MS = 500;
+// أحداث عودة بلا أي مغادرة مرصودة خلال هذه المدة بعد الضغط تُعدّ وهمية (نافذة منبثقة مثلًا).
+const MIN_UNOBSERVED_RETURN_MS = 1500;
 
 function notificationStartDestination(): { mode: 'creator' | 'viewer'; screen: AppScreen } | null {
   if (typeof window === 'undefined') return null;
@@ -101,7 +105,7 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
   const [watchSession, setWatchSession] = useState<AdvertisementSession | null>(null);
   const watchElapsedRef = useRef(0);
   const watchSegmentStartedRef = useRef<number | null>(null);
-  const externalWatchPendingRef = useRef(false);
+  const watchLeftAtRef = useRef<number | null>(null);
   const watchSessionRef = useRef<AdvertisementSession | null>(null);
   const creditedVideosRef = useRef(new Set<number>());
   const ownCampaignsRequestRef = useRef(0);
@@ -426,26 +430,46 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
     return () => { active = false; };
   }, [refreshData, telegramUser?.id, notify]);
 
-  // يُحسب وقت المشاهدة من لحظة الضغط على «فتح الفيديو» (لا من حدث الإخفاء فقط)،
-  // لأن Telegram على بعض الأجهزة لا يُطلق visibilitychange عند فتح رابط خارجي.
-  // نسبة الإكمال نفسها التي يعتمدها الخادم (MIN_WATCH_TOLERANCE) كي لا يختلف قبول العميل عن الخادم.
+  // قواعد احتساب مشاهدة يوتيوب:
+  // 1) العدّاد صفر حتى يضغط المستخدم «فتح الفيديو»، ولا يُستعاد أي تقدم قديم.
+  // 2) المحتسب هو الوقت الذي غاب فيه المستخدم فعلًا عن التطبيق بعد الضغط (إخفاء الصفحة أو blur أو deactivated)،
+  //    ولا يُكمَل شيء تلقائيًا لمجرد بقاء الصفحة مفتوحة.
+  // 3) عند العودة: إن كان وقت الغياب أقل من المدة المطلوبة (بنفس نسبة الخادم MIN_WATCH_TOLERANCE) يظهر إشعار في كل مرة،
+  //    ويُصفَّر العدّاد، ويجب الضغط على «فتح الفيديو» من جديد.
+  // 4) الخادم يقيس بدوره من آخر ضغطة على الرابط، فلا يكفي تجاوز العميل.
+  const resetWatchAttempt = (video: Video, watchedMs: number, now: number) => {
+    watchSegmentStartedRef.current = null;
+    watchLeftAtRef.current = null;
+    watchElapsedRef.current = 0;
+    setIsPlaying(false);
+    setProgress(0);
+    saveWatchSession(video, 0, 'paused', now);
+    notify(
+      'warning',
+      'عدت قبل انتهاء المدة',
+      `شاهدت ${Math.floor(watchedMs / 1000)} ثانية فقط من أصل ${video.duration}. تم تصفير العدّاد؛ اضغط «فتح الفيديو» وأعد المشاهدة من البداية.`,
+    );
+  };
+
   const finishWatchSegment = (video: Video, now = Date.now()) => {
     const startedAt = watchSegmentStartedRef.current;
     if (startedAt === null) return;
     const requiredMs = video.duration * 1000;
-    const segmentElapsed = Math.max(0, now - startedAt);
-    watchSegmentStartedRef.current = null;
-    externalWatchPendingRef.current = false;
-    setIsPlaying(false);
-
-    if (segmentElapsed < requiredMs * WATCH_COMPLETION_RATIO) {
-      watchElapsedRef.current = 0;
-      setProgress(0);
-      saveWatchSession(video, 0, 'paused', now);
-      notify('warning', 'المدة غير مكتملة', 'عد إلى فيديو YouTube وأكمل المدة المطلوبة من البداية؛ تم تصفير عدّاد المشاهدة.');
+    // الغياب الفعلي إن رُصدت مغادرة؛ وإلا (جهاز لا يُطلق أحداث المغادرة) الوقت منذ الضغط على الرابط.
+    const leftAt = watchLeftAtRef.current;
+    const watchedMs = Math.max(0, now - (leftAt ?? startedAt));
+    if (watchedMs < (leftAt === null ? MIN_UNOBSERVED_RETURN_MS : MIN_AWAY_MS)) {
+      watchLeftAtRef.current = null;
+      return;
+    }
+    if (watchedMs < requiredMs * WATCH_COMPLETION_RATIO) {
+      resetWatchAttempt(video, watchedMs, now);
       return;
     }
 
+    watchSegmentStartedRef.current = null;
+    watchLeftAtRef.current = null;
+    setIsPlaying(false);
     watchElapsedRef.current = requiredMs;
     setProgress(video.duration);
     saveWatchSession(video, requiredMs, 'completed', now);
@@ -453,51 +477,40 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
 
   useEffect(() => {
     if (!selectedVideo) return;
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        if (
-          externalWatchPendingRef.current &&
-          watchSegmentStartedRef.current === null &&
-          !creditedVideosRef.current.has(selectedVideo.id)
-        ) {
-          const startedAt = Date.now();
-          watchSegmentStartedRef.current = startedAt;
-          setIsPlaying(true);
-          const currentSession = watchSessionRef.current;
-          if (currentSession?.videoId === selectedVideo.id) {
-            watchSessionRef.current = { ...currentSession, status: 'active', lastStartedAt: startedAt };
-          }
-          saveWatchSession(selectedVideo, watchElapsedRef.current, 'active');
-        }
-        return;
-      }
-
-      const startedAt = watchSegmentStartedRef.current;
-      if (startedAt === null) return;
-      // أحداث focus/visible الوهمية بعد الضغط مباشرة (نافذة منبثقة مثلًا) لا تُعدّ عودة حقيقية.
-      if (Date.now() - startedAt < 1500) return;
-      finishWatchSegment(selectedVideo);
+    const markLeft = () => {
+      if (watchSegmentStartedRef.current !== null && watchLeftAtRef.current === null) watchLeftAtRef.current = Date.now();
     };
+    const handleReturn = () => {
+      if (watchSegmentStartedRef.current !== null) finishWatchSegment(selectedVideo);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') markLeft();
+      else handleReturn();
+    };
+    const webApp = window.Telegram?.WebApp;
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleVisibilityChange);
+    window.addEventListener('blur', markLeft);
+    window.addEventListener('focus', handleReturn);
+    webApp?.onEvent?.('deactivated', markLeft);
+    webApp?.onEvent?.('activated', handleReturn);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleVisibilityChange);
+      window.removeEventListener('blur', markLeft);
+      window.removeEventListener('focus', handleReturn);
+      webApp?.offEvent?.('deactivated', markLeft);
+      webApp?.offEvent?.('activated', handleReturn);
     };
   }, [selectedVideo]);
 
-  // أثناء احتساب المشاهدة: حدّث الشريط كل ثانية، وأكمل تلقائيًا عند بلوغ المدة
-  // حتى لو بقيت الصفحة ظاهرة ولم يصل أي حدث عودة من المتصفح.
+  // عرض فقط: الشريط يتحرك بوقت الغياب الفعلي (يظهر عند بقاء التطبيق مرئيًا كشاشة مقسومة أو سطح مكتب).
+  // لا يُكمل هذا المؤقت شيئًا؛ الإكمال والتصفير يحدثان عند حدث العودة فقط.
   useEffect(() => {
     if (!selectedVideo || !isPlaying) return;
     const video = selectedVideo;
     const timer = window.setInterval(() => {
-      const startedAt = watchSegmentStartedRef.current;
-      if (startedAt === null || document.visibilityState !== 'visible') return;
-      const elapsed = Date.now() - startedAt;
-      const requiredMs = video.duration * 1000;
-      setProgress(Math.min(video.duration, Math.floor(elapsed / 1000)));
-      if (elapsed >= requiredMs * WATCH_COMPLETION_RATIO) finishWatchSegment(video);
+      const leftAt = watchLeftAtRef.current;
+      if (watchSegmentStartedRef.current === null || leftAt === null) return;
+      setProgress(Math.min(video.duration, Math.floor((Date.now() - leftAt) / 1000)));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [selectedVideo, isPlaying]);
@@ -536,9 +549,9 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
           : 'لم يسجل الخادم بداية المشاهدة. أغلق الفيديو وافتحه مرة أخرى.');
       });
     }
-    externalWatchPendingRef.current = false;
     watchElapsedRef.current = 0;
     watchSegmentStartedRef.current = null;
+    watchLeftAtRef.current = null;
     setSelectedVideo(video);
     setProgress(0);
     setIsPlaying(false);
@@ -867,25 +880,28 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
       </div>
       {selectedVideo && <WatchPanel video={selectedVideo} progress={progress} isPlaying={isPlaying} completed={completed} session={watchSession} onOpenVideo={() => {
         if (creditedVideosRef.current.has(selectedVideo.id)) return;
-        externalWatchPendingRef.current = true;
-        if (watchSegmentStartedRef.current === null) {
-          const startedAt = Date.now();
-          watchSegmentStartedRef.current = startedAt;
-          const currentSession = watchSessionRef.current;
-          if (currentSession?.videoId === selectedVideo.id) {
-            watchSessionRef.current = { ...currentSession, status: 'active', lastStartedAt: startedAt };
-          }
-          saveWatchSession(selectedVideo, watchElapsedRef.current, 'active');
-          setIsPlaying(true);
-          // الخادم يعيد ضبط بداية المشاهدة عند كل ضغطة على الرابط، فيُقاس الوقت من لحظة فتح الفيديو فعلًا.
-          apiPost(`tasks/${selectedVideo.id}/start`).catch(() => {
-            notify('warning', 'تعذر بدء المشاهدة', 'لم يسجل الخادم بداية المشاهدة. ارجع واضغط فتح الفيديو مرة أخرى.');
-          });
+        // مشاهدة اكتملت ولم تُستلم مكافأتها بعد: لا نصفّرها عند إعادة فتح الرابط.
+        if (watchElapsedRef.current >= selectedVideo.duration * 1000) return;
+        // كل ضغطة على «فتح الفيديو» تبدأ محاولة مشاهدة جديدة من الصفر.
+        const startedAt = Date.now();
+        watchSegmentStartedRef.current = startedAt;
+        watchLeftAtRef.current = null;
+        watchElapsedRef.current = 0;
+        setProgress(0);
+        const currentSession = watchSessionRef.current;
+        if (currentSession?.videoId === selectedVideo.id) {
+          watchSessionRef.current = { ...currentSession, status: 'active', lastStartedAt: startedAt };
         }
+        saveWatchSession(selectedVideo, 0, 'active');
+        setIsPlaying(true);
+        // الخادم يعيد ضبط بداية المشاهدة عند كل ضغطة على الرابط، فيُقاس الوقت من لحظة فتح الفيديو فعلًا.
+        apiPost(`tasks/${selectedVideo.id}/start`).catch(() => {
+          notify('warning', 'تعذر بدء المشاهدة', 'لم يسجل الخادم بداية المشاهدة. ارجع واضغط فتح الفيديو مرة أخرى.');
+        });
       }} onComplete={() => creditViewer(selectedVideo)} onClose={() => {
-        externalWatchPendingRef.current = false;
         // إغلاق النافذة يوقف أي احتساب جارٍ ويصفّر العدّاد؛ لا يبقى جزء نشط يُحتسب لاحقًا.
         watchSegmentStartedRef.current = null;
+        watchLeftAtRef.current = null;
         watchElapsedRef.current = 0;
         setProgress(0);
         setSelectedVideo(null);
