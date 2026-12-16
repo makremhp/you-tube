@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import { apiGet } from '@/lib/api';
 
 export type PricingPlatform = 'youtube' | 'tiktok' | 'telegram';
 export type PricingTier = { value: number; price: number };
 export type LocalPricing = Record<PricingPlatform, PricingTier[]>;
 
-export const PRICING_KEY = 'vidreward.pricing.local.v1';
 export const DEFAULT_PRICING: LocalPricing = {
   youtube: [
     { value: 10, price: 1.5 },
@@ -26,45 +26,44 @@ export const DEFAULT_PRICING: LocalPricing = {
   ],
 };
 
-export function readLocalPricing(): LocalPricing {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(PRICING_KEY) ?? 'null') as Partial<LocalPricing> | null;
-    if (!parsed) return DEFAULT_PRICING;
-    return Object.fromEntries((Object.keys(DEFAULT_PRICING) as PricingPlatform[]).map((platform) => {
-      const saved = parsed[platform];
-      const defaults = DEFAULT_PRICING[platform];
-      const tiers = defaults.map((fallback, index) => {
-        const tier = saved?.[index];
-        return {
-          value: Number.isFinite(Number(tier?.value)) && Number(tier?.value) > 0 ? Number(tier?.value) : fallback.value,
-          price: Number.isFinite(Number(tier?.price)) && Number(tier?.price) >= 0 ? Number(tier?.price) : fallback.price,
-        };
-      });
-      return [platform, tiers];
-    })) as LocalPricing;
-  } catch {
-    return DEFAULT_PRICING;
-  }
+// أسعار باقات Telegram وTikTok يحفظها الخادم وهو المرجع الوحيد؛ القيم الافتراضية هنا للعرض فقط لحين وصول الردّ.
+// أسعار YouTube لا تُدار من هنا: تأتي من الخادم عبر youtube/settings.
+function mergeServerPricing(value: unknown): LocalPricing {
+  const source = value && typeof value === 'object' ? value as Partial<LocalPricing> : {};
+  return Object.fromEntries((Object.keys(DEFAULT_PRICING) as PricingPlatform[]).map((platform) => {
+    const defaults = DEFAULT_PRICING[platform];
+    if (platform === 'youtube') return [platform, defaults];
+    const saved = source[platform];
+    const tiers = Array.isArray(saved) && saved.length === defaults.length
+      ? saved.map((tier, index) => ({
+        value: Number.isFinite(Number(tier?.value)) && Number(tier?.value) > 0 ? Number(tier.value) : defaults[index].value,
+        price: Number.isFinite(Number(tier?.price)) && Number(tier?.price) >= 0 ? Number(tier.price) : defaults[index].price,
+      }))
+      : defaults;
+    return [platform, tiers];
+  })) as LocalPricing;
 }
 
-export function saveLocalPricing(pricing: LocalPricing) {
-  try {
-    window.localStorage.setItem(PRICING_KEY, JSON.stringify(pricing));
-    window.dispatchEvent(new CustomEvent('vidreward:pricing-updated'));
-  } catch {
-    // Keep the interface usable when browser storage is unavailable.
-  }
+export const PRICING_UPDATED_EVENT = 'vidreward:pricing-updated';
+
+export function notifyPricingUpdated() {
+  window.dispatchEvent(new CustomEvent(PRICING_UPDATED_EVENT));
 }
 
-export function useLocalPricing() {
-  const [pricing, setPricing] = useState<LocalPricing>(readLocalPricing);
+export function usePackagePricing() {
+  const [pricing, setPricing] = useState<LocalPricing>(DEFAULT_PRICING);
   useEffect(() => {
-    const sync = () => setPricing(readLocalPricing());
-    window.addEventListener('storage', sync);
-    window.addEventListener('vidreward:pricing-updated', sync);
+    let alive = true;
+    const load = () => {
+      apiGet<unknown>('settings/pricing')
+        .then((value) => { if (alive) setPricing(mergeServerPricing(value)); })
+        .catch(() => undefined);
+    };
+    load();
+    window.addEventListener(PRICING_UPDATED_EVENT, load);
     return () => {
-      window.removeEventListener('storage', sync);
-      window.removeEventListener('vidreward:pricing-updated', sync);
+      alive = false;
+      window.removeEventListener(PRICING_UPDATED_EVENT, load);
     };
   }, []);
   return pricing;
