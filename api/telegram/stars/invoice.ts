@@ -1,3 +1,4 @@
+// @ts-ignore -- ملف JavaScript بدون تعريفات أنواع (يمنع خطأ TS7016 عند البناء)
 import { authenticate } from "../../../server/auth.js";
 
 type InvoiceRequest = { body?: { amountUsd?: unknown; telegramUserId?: unknown }; headers?: Record<string, string | string[] | undefined> };
