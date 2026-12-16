@@ -3,6 +3,7 @@ import {
   AD_DAILY_LIMIT, AD_REWARD, MONETAG_AD_DAILY_LIMIT, MONETAG_AD_REWARD,
   MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX,
   TELEGRAM_TASK_REWARD, TIKTOK_TASK_REWARD,
+  getYoutubeSettings as getEnvYoutubeSettings, roundMoney,
 } from './config.js';
 
 /*
@@ -108,6 +109,54 @@ export function normalizeTaskRewardSettings(value) {
 export async function getAdSettings() {
   const rows = await sql.query(`SELECT value::text AS settings FROM vr_platform_settings WHERE key = 'ads'`);
   return normalizeAdSettings(rows[0]?.settings);
+}
+
+/*
+ * إعدادات يوتيوب القابلة للتعديل من لوحة الإدارة: سعر CPM لكل مدة، ونسبة المشاهد (والمنصة = الباقي).
+ * تُحفظ في vr_platform_settings بمفتاح youtube وتتقدم على متغيرات البيئة؛
+ * ما لم تُحفظ قيمة يُستخدم الافتراضي من البيئة (YOUTUBE_PRICING / YOUTUBE_VIEWER_SHARE).
+ * الحملات المنشورة سابقًا تحتفظ بسعرها ومكافأتها المحفوظين فيها ولا تتأثر بالتعديل.
+ */
+export const YOUTUBE_DURATIONS = [10, 20, 40, 80];
+
+export function normalizeYoutubeAdminSettings(value) {
+  const parsed = parseValue(value);
+  const source = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  const out = {};
+  if (source.cpmOptions && typeof source.cpmOptions === 'object') {
+    const cpmOptions = {};
+    for (const duration of YOUTUBE_DURATIONS) {
+      const cpm = Number(source.cpmOptions[duration]);
+      if (Number.isFinite(cpm) && cpm >= 0.01 && cpm <= 1000) cpmOptions[duration] = cpm;
+    }
+    if (Object.keys(cpmOptions).length) out.cpmOptions = cpmOptions;
+  }
+  const viewerShare = Number(source.viewerShare);
+  if (source.viewerShare !== undefined && Number.isFinite(viewerShare) && viewerShare >= 1 && viewerShare <= 99) out.viewerShare = viewerShare;
+  return out;
+}
+
+export async function getYoutubeSettings() {
+  const base = getEnvYoutubeSettings();
+  let saved = {};
+  try {
+    const rows = await sql.query(`SELECT value::text AS settings FROM vr_platform_settings WHERE key = 'youtube'`);
+    saved = normalizeYoutubeAdminSettings(rows[0]?.settings);
+  } catch {
+    saved = {};
+  }
+  const cpmOptions = Object.fromEntries(
+    Object.entries({ ...base.cpmOptions, ...(saved.cpmOptions ?? {}) }).sort(([a], [b]) => Number(a) - Number(b)),
+  );
+  const viewerShare = saved.viewerShare ?? base.viewerShare;
+  const platformShare = saved.viewerShare === undefined ? base.platformShare : Number((100 - saved.viewerShare).toFixed(4));
+  const defaultCPM = Object.values(cpmOptions).includes(base.defaultCPM) ? base.defaultCPM : Number(Object.values(cpmOptions)[0] ?? 1.5);
+  return { ...base, defaultCPM, viewerShare, platformShare, cpmOptions };
+}
+
+export async function getViewerReward(cpm) {
+  const { viewerShare } = await getYoutubeSettings();
+  return roundMoney((Number(cpm) / 1000) * (viewerShare / 100), 6);
 }
 
 export async function getTaskRewardSettings() {

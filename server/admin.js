@@ -4,7 +4,7 @@ import { readMoney, readNonNegativeInteger, readPositiveInteger, readText } from
 import { isAdmin, requireAdmin, telegramRequest } from './auth.js';
 import { MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX, normalizeWithdrawalSettings } from './config.js';
 import { getWithdrawalSettings } from './wallet.js';
-import { getAdSettings, getTaskRewardSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings } from './settings.js';
+import { getAdSettings, getTaskRewardSettings, getYoutubeSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings, YOUTUBE_DURATIONS } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, sendAdminChannelNotification, sendNotification } from '../api/telegram/bot-messages.js';
 
 function paymentMethodLabel(method) {
@@ -69,7 +69,7 @@ export async function adminState(req, res) {
               COALESCE(campaign_budget, price)::float8 AS price,
               target_count AS "targetCount", requested_views AS "requestedViews",
               completed_count AS "completedCount", joined_count AS "joinedCount", views::float8 AS views,
-              cpm::float8 AS cpm, thumbnail AS image,
+              cpm::float8 AS cpm, platform_share::float8 AS "platformShare", thumbnail AS image,
               CASE status WHEN 'نشط' THEN 'نشطة' WHEN 'موقوف' THEN 'موقوفة' WHEN 'مسودة' THEN 'بانتظار المراجعة' ELSE status END AS status
        FROM vr_campaigns ORDER BY created_at DESC LIMIT 1000`,
     ),
@@ -114,6 +114,7 @@ export async function adminState(req, res) {
     withdrawalSettings: await getWithdrawalSettings(),
     adSettings: await getAdSettings(),
     taskRewardSettings: await getTaskRewardSettings(),
+    youtubeSettings: await getYoutubeSettings(),
   });
 }
 
@@ -330,6 +331,40 @@ export async function setTaskRewardSettings(req, res) {
   );
   await recordAdminAction(admin.id, 'settings', 'task-rewards', JSON.stringify(taskRewardSettings));
   ok(res, taskRewardSettings);
+}
+
+export async function setYoutubeSettings(req, res) {
+  const admin = await requireAdmin(req);
+  const body = req.body ?? {};
+  const current = await getYoutubeSettings();
+  let viewerShare = current.viewerShare;
+  const cpmOptions = {};
+  for (const duration of YOUTUBE_DURATIONS) {
+    if (current.cpmOptions[duration] !== undefined) cpmOptions[duration] = current.cpmOptions[duration];
+  }
+  if (body.viewerShare !== undefined) {
+    const value = Number(body.viewerShare);
+    if (!Number.isFinite(value) || value < 1 || value > 99) throw new HttpError(400, 'حصة المشاهد يجب أن تكون بين 1% و99% (والباقي للمنصة)');
+    viewerShare = Number(value.toFixed(4));
+  }
+  if (body.cpmOptions !== undefined) {
+    if (!body.cpmOptions || typeof body.cpmOptions !== 'object' || Array.isArray(body.cpmOptions)) throw new HttpError(400, 'أسعار CPM غير صالحة');
+    for (const duration of YOUTUBE_DURATIONS) {
+      if (body.cpmOptions[duration] === undefined) continue;
+      const value = Number(body.cpmOptions[duration]);
+      if (!Number.isFinite(value) || value < 0.01 || value > 1000) throw new HttpError(400, 'سعر CPM يجب أن يكون بين 0.01$ و1000$');
+      cpmOptions[duration] = Number(value.toFixed(6));
+    }
+  }
+  const saved = { viewerShare, cpmOptions };
+  await sql.query(
+    `INSERT INTO vr_platform_settings (key, value, updated_at)
+     VALUES ('youtube', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [JSON.stringify(saved)],
+  );
+  await recordAdminAction(admin.id, 'settings', 'youtube', JSON.stringify(saved));
+  ok(res, await getYoutubeSettings());
 }
 
 export async function setPackagePricing(req, res) {

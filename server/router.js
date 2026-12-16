@@ -1,7 +1,7 @@
 import { authenticate, isAdmin } from './auth.js';
 import { sql, ensureSchema } from './db.js';
 import { HttpError, fail, ok } from './errors.js';
-import { DEFAULT_WITHDRAWAL_SETTINGS, getYoutubeSettings } from './config.js';
+import { DEFAULT_WITHDRAWAL_SETTINGS } from './config.js';
 import {
   completeTask,
   createCampaign,
@@ -22,11 +22,12 @@ import {
   setAdSettings,
   setTaskRewardSettings,
   setPackagePricing,
+  setYoutubeSettings,
   adminAdStats,
   deleteUser,
   deleteCampaignAsAdmin,
 } from './admin.js';
-import { getPackagePricing, getTaskRewardSettings } from './settings.js';
+import { getPackagePricing, getTaskRewardSettings, getYoutubeSettings } from './settings.js';
 import {
   claimAdReward,
   startAdBrowse,
@@ -81,7 +82,7 @@ export async function dispatch(req, res) {
   const key = segments.join('/');
 
   if (method === 'GET' && key === 'youtube/settings') {
-    ok(res, getYoutubeSettings());
+    ok(res, await getYoutubeSettings());
     return;
   }
 
@@ -225,6 +226,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/ads') return setAdSettings(req, res);
     if (key === 'admin/settings/rewards') return setTaskRewardSettings(req, res);
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
+    if (key === 'admin/settings/youtube') return setYoutubeSettings(req, res);
     if (resource === 'campaigns' && segments.length === 2) {
       const id = readPositiveInteger(segments[1], Number.MAX_SAFE_INTEGER);
       if (!id) throw new HttpError(400, 'Invalid request');

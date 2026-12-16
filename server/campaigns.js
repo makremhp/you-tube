@@ -3,13 +3,11 @@ import { sql } from './db.js';
 import { HttpError, ok } from './errors.js';
 import { requireUser, botIsChannelAdmin, userIsChannelMember } from './auth.js';
 import {
-  getYoutubeSettings,
   MAX_REQUESTED_VIEWS,
   MIN_WATCH_TOLERANCE,
   roundMoney,
-  viewerReward,
 } from './config.js';
-import { getPackagePricing, getTaskRewardSettings } from './settings.js';
+import { getPackagePricing, getTaskRewardSettings, getViewerReward, getYoutubeSettings } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, notifyTaskAvailable, sendNotification } from '../api/telegram/bot-messages.js';
 import {
   readHttpUrl,
@@ -161,7 +159,7 @@ function makeYoutubeRequestHash(values) {
 }
 
 async function createYoutubeCampaign(req, res, user, body, title, link) {
-  const settings = getYoutubeSettings();
+  const settings = await getYoutubeSettings();
   const duration = readPositiveInteger(body.duration, 600);
   const cpm = readMoney(body.cpm, 0.01, 1000);
   const requestedViews = readPositiveInteger(body.requestedViews, MAX_REQUESTED_VIEWS);
@@ -489,7 +487,7 @@ export async function completeTask(req, res, id) {
 
   if (campaign.platform === 'youtube') {
     const requiredSeconds = Number(campaign.duration) * MIN_WATCH_TOLERANCE;
-    const reward = Number(campaign.reward ?? viewerReward(campaign.cpm));
+    const reward = Number(campaign.reward ?? (await getViewerReward(campaign.cpm)));
     if (!Number.isFinite(reward) || reward < 0) throw new HttpError(409, 'تعذر تحديد مكافأة هذا الإعلان.');
     let rows;
     try {
