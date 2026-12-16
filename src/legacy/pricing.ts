@@ -26,13 +26,21 @@ export const DEFAULT_PRICING: LocalPricing = {
   ],
 };
 
-// أسعار باقات Telegram وTikTok يحفظها الخادم وهو المرجع الوحيد؛ القيم الافتراضية هنا للعرض فقط لحين وصول الردّ.
-// أسعار YouTube لا تُدار من هنا: تأتي من الخادم عبر youtube/settings.
-function mergeServerPricing(value: unknown): LocalPricing {
+// كل الأسعار يحفظها الخادم وهو المرجع الوحيد؛ القيم الافتراضية هنا للعرض فقط لحين وصول الردّ.
+// Telegram وTikTok من settings/pricing، وYouTube (CPM لكل مدة) من youtube/settings.
+type YoutubeServerSettings = { cpmOptions?: Record<string, number>; viewerShare?: number; platformShare?: number };
+
+function mergeServerPricing(value: unknown, youtube?: YoutubeServerSettings | null): LocalPricing {
   const source = value && typeof value === 'object' ? value as Partial<LocalPricing> : {};
   return Object.fromEntries((Object.keys(DEFAULT_PRICING) as PricingPlatform[]).map((platform) => {
     const defaults = DEFAULT_PRICING[platform];
-    if (platform === 'youtube') return [platform, defaults];
+    if (platform === 'youtube') {
+      const tiers = Object.entries(youtube?.cpmOptions ?? {})
+        .map(([seconds, cpm]) => ({ value: Number(seconds), price: Number(cpm) }))
+        .filter((tier) => Number.isFinite(tier.value) && Number.isFinite(tier.price))
+        .sort((a, b) => a.value - b.value);
+      return [platform, tiers.length === defaults.length ? tiers : defaults];
+    }
     const saved = source[platform];
     const tiers = Array.isArray(saved) && saved.length === defaults.length
       ? saved.map((tier, index) => ({
@@ -55,9 +63,10 @@ export function usePackagePricing() {
   useEffect(() => {
     let alive = true;
     const load = () => {
-      apiGet<unknown>('settings/pricing')
-        .then((value) => { if (alive) setPricing(mergeServerPricing(value)); })
-        .catch(() => undefined);
+      Promise.all([
+        apiGet<unknown>('settings/pricing').catch(() => null),
+        apiGet<YoutubeServerSettings>('youtube/settings').catch(() => null),
+      ]).then(([packages, youtube]) => { if (alive) setPricing(mergeServerPricing(packages, youtube)); });
     };
     load();
     window.addEventListener(PRICING_UPDATED_EVENT, load);

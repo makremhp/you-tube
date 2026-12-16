@@ -71,6 +71,8 @@ type TelegramWebApp = {
   platform?: string;
   openLink?: (url: string, options?: { try_instant_view?: boolean; try_browser?: string }) => void;
   openInvoice?: (url: string, callback?: (status: 'paid' | 'cancelled' | 'failed' | 'pending') => void) => void;
+  onEvent?: (eventType: string, callback: () => void) => void;
+  offEvent?: (eventType: string, callback: () => void) => void;
 };
 
 declare global {
