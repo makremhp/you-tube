@@ -269,6 +269,10 @@ describe('الحملات: خصم الرصيد والتكرار', () => {
     for (const u of [owner, v1, v2]) await ensureUser(u);
     await setBalances(owner.id, { advertiser: 5 });
     await clearCooldown(owner.id);
+    // باقة اختبار بعدد 1: الخادم لا يقبل إلا أسعار الباقات المحفوظة.
+    const tiers = [{ value: 1, price: 1 }, { value: 2, price: 2 }, { value: 3, price: 3 }, { value: 4, price: 4 }];
+    await sqlRows(`INSERT INTO vr_platform_settings (key, value, updated_at) VALUES ('package_pricing', $1::jsonb, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify({ telegram: tiers, tiktok: tiers })]);
     const created = await call({ method: 'POST', path: 'campaigns', user: owner, body: { platform: 'telegram', title: 'Join', link: 'https://t.me/testchannel', targetCount: 1, price: 1 } });
     assert.equal(created.statusCode, 201, JSON.stringify(created.body));
     const id = created.body.data.id;
