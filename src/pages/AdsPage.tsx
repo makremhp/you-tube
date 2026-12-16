@@ -21,6 +21,7 @@ type DailyProgress = {
 };
 
 const ADSTERRA_COUNTDOWN_SECONDS = 30;
+const AD_CODES_REFRESH_MS = 5000;
 
 // القيم الفعلية (الحد اليومي والمكافأة) تأتي من الخادم وتُحدَّث من لوحة الإدارة؛ هذه قيم احتياطية لحين وصول الردّ.
 type AdConfig = {
@@ -111,10 +112,12 @@ function AdsterraBannerSlot({
   ad,
   active,
   index,
+  refreshKey,
 }: {
   ad: AdsteraAd;
   active: boolean;
   index: number;
+  refreshKey: number;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
 
@@ -125,11 +128,14 @@ function AdsterraBannerSlot({
       return;
     }
 
-    root.replaceChildren();
     // Stagger the requests so ten units are not fetched at the same instant.
-    const timer = window.setTimeout(() => appendAdsteraBanner(root, ad), index * 600);
-    return () => { window.clearTimeout(timer); root.replaceChildren(); };
-  }, [active, ad, index]);
+    // A refresh uses a shorter stagger and keeps the old banner until it is replaced.
+    const timer = window.setTimeout(() => {
+      root.replaceChildren();
+      appendAdsteraBanner(root, ad);
+    }, index * (refreshKey === 0 ? 600 : 100));
+    return () => window.clearTimeout(timer);
+  }, [active, ad, index, refreshKey]);
 
   return (
     <div
@@ -192,7 +198,7 @@ function AdsterraExperience({
   socialAds: AdsteraAd[];
 }) {
   const [remaining, setRemaining] = useState(ADSTERRA_COUNTDOWN_SECONDS);
-  const refreshKey = 0;
+  const [refreshKey, setRefreshKey] = useState(0);
   const [sessionId, setSessionId] = useState('');
   const [sessionError, setSessionError] = useState('');
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
@@ -223,6 +229,13 @@ function AdsterraExperience({
 
   // العدّاد يعمل فقط والصفحة ظاهرة ومعه جلسة خادم؛ الإخفاء أو التبديل لتطبيق آخر يوقفه.
   const counting = active && visible && Boolean(sessionId);
+
+  // تحديث أكواد الإعلانات تلقائيًا كل 5 ثوانٍ، ويتوقف مع توقف العدّاد.
+  useEffect(() => {
+    if (!counting) return;
+    const timer = window.setInterval(() => setRefreshKey((value) => value + 1), AD_CODES_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [counting]);
 
   useEffect(() => {
     if (!counting) return;
@@ -296,10 +309,11 @@ function AdsterraExperience({
         <div data-testid="container-adsterra-banners" className="mt-6 flex w-full flex-col items-center gap-3">
           {banners.map((ad, index) => (
             <AdsterraBannerSlot
-              key={`${ad.id}-${refreshKey}`}
+              key={ad.id}
               ad={ad}
               active={active}
               index={index}
+              refreshKey={refreshKey}
             />
           ))}
           {banners.length === 0 && (
