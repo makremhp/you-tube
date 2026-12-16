@@ -21,11 +21,12 @@ import {
   setWithdrawalSettings,
   setAdSettings,
   setTaskRewardSettings,
+  setPackagePricing,
   adminAdStats,
   deleteUser,
   deleteCampaignAsAdmin,
 } from './admin.js';
-import { getTaskRewardSettings } from './settings.js';
+import { getPackagePricing, getTaskRewardSettings } from './settings.js';
 import {
   claimAdReward,
   startAdBrowse,
@@ -144,6 +145,10 @@ export async function dispatch(req, res) {
     ok(res, await getTaskRewardSettings());
     return;
   }
+  if (method === 'GET' && key === 'settings/pricing') {
+    ok(res, await getPackagePricing());
+    return;
+  }
   if (maintenance && !adminRequest) {
     fail(res, 503, 'Platform is under maintenance');
     return;
@@ -219,6 +224,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/ads') return setAdSettings(req, res);
     if (key === 'admin/settings/rewards') return setTaskRewardSettings(req, res);
+    if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
     if (resource === 'campaigns' && segments.length === 2) {
       const id = readPositiveInteger(segments[1], Number.MAX_SAFE_INTEGER);
       if (!id) throw new HttpError(400, 'Invalid request');

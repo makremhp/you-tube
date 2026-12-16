@@ -4,7 +4,7 @@ import { readMoney, readNonNegativeInteger, readPositiveInteger, readText } from
 import { isAdmin, requireAdmin, telegramRequest } from './auth.js';
 import { MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX, normalizeWithdrawalSettings } from './config.js';
 import { getWithdrawalSettings } from './wallet.js';
-import { getAdSettings, getTaskRewardSettings, normalizeAdSettings, normalizeTaskRewardSettings } from './settings.js';
+import { getAdSettings, getTaskRewardSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, sendAdminChannelNotification, sendNotification } from '../api/telegram/bot-messages.js';
 
 function paymentMethodLabel(method) {
@@ -330,6 +330,33 @@ export async function setTaskRewardSettings(req, res) {
   );
   await recordAdminAction(admin.id, 'settings', 'task-rewards', JSON.stringify(taskRewardSettings));
   ok(res, taskRewardSettings);
+}
+
+export async function setPackagePricing(req, res) {
+  const admin = await requireAdmin(req);
+  const body = req.body ?? {};
+  const rewardSettings = await getTaskRewardSettings();
+  const next = normalizePackagePricing(body);
+  // القيمة المرسلة يجب أن تكون صالحة كما هي: التطبيع يعيد الافتراضي عند الخطأ، فنقارن لنرفض بدل أن نحفظ قيمًا غير التي أُرسلت.
+  for (const platform of ['telegram', 'tiktok']) {
+    const sent = body[platform];
+    const same = Array.isArray(sent) && sent.length === next[platform].length
+      && sent.every((tier, index) => Number(tier?.value) === next[platform][index].value
+        && Math.abs(Number(tier?.price) - next[platform][index].price) < 0.0000005);
+    if (!same) throw new HttpError(400, 'أسعار الباقات غير صالحة: يجب 4 باقات بعدد صحيح موجب وسعر لا يقل عن 0.01$');
+    const reward = platform === 'telegram' ? rewardSettings.telegramTaskReward : rewardSettings.tiktokTaskReward;
+    if (next[platform].some((tier) => tier.price / tier.value < reward)) {
+      throw new HttpError(400, 'سعر الباقة لا يغطي مكافأة المهمة لكل مشترك/متابع');
+    }
+  }
+  await sql.query(
+    `INSERT INTO vr_platform_settings (key, value, updated_at)
+     VALUES ('package_pricing', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [JSON.stringify(next)],
+  );
+  await recordAdminAction(admin.id, 'settings', 'package-pricing', JSON.stringify(next));
+  ok(res, next);
 }
 
 export async function adminAdStats(req, res) {

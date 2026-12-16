@@ -9,7 +9,7 @@ import {
   roundMoney,
   viewerReward,
 } from './config.js';
-import { getTaskRewardSettings } from './settings.js';
+import { getPackagePricing, getTaskRewardSettings } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, notifyTaskAvailable, sendNotification } from '../api/telegram/bot-messages.js';
 import {
   readHttpUrl,
@@ -319,6 +319,10 @@ export async function createCampaign(req, res) {
   const rewardSettings = await getTaskRewardSettings();
   const taskReward = platform === 'telegram' ? rewardSettings.telegramTaskReward : rewardSettings.tiktokTaskReward;
   if (!targetCount || !price || price / targetCount < taskReward) throw new HttpError(400, 'Invalid request');
+  // السعر وعدد المشتركين/المتابعين يجب أن يطابقا باقة محفوظة في الخادم؛ لا يُقبل سعر يحدده العميل.
+  const packagePricing = await getPackagePricing();
+  const matchedTier = packagePricing[platform].find((tier) => tier.value === targetCount && Math.abs(tier.price - price) < 0.0000005);
+  if (!matchedTier) throw new HttpError(400, 'الباقة أو السعر غير مطابق لأسعار المنصة. حدّث الصفحة ثم أعد المحاولة.');
   let status = 'نشط';
   if (platform === 'telegram') {
     status = (await botIsChannelAdmin(link)) ? 'نشط' : 'بانتظار تحقق البوت';
@@ -428,6 +432,15 @@ export async function startTask(req, res, id) {
          SET status = 'started', started_at = now(), completed_at = NULL, reward = NULL, proof_image = NULL
          WHERE vr_completions.status = 'membership_lost'
        RETURNING status
+     ), restarted AS (
+       -- يوتيوب فقط: كل ضغطة على رابط الفيديو تعيد ضبط وقت البداية، فيُقاس وقت المشاهدة من آخر فتح فعلي.
+       -- لا يمسّ هذا joined_count ولا الصفوف المكتملة.
+       UPDATE vr_completions SET started_at = now()
+       WHERE campaign_id = $1 AND user_id = $2 AND status = 'started'
+         AND EXISTS (SELECT 1 FROM target)
+         AND EXISTS (SELECT 1 FROM vr_campaigns WHERE id = $1 AND platform = 'youtube')
+         AND NOT EXISTS (SELECT 1 FROM started)
+       RETURNING status
      ), joined AS (
        UPDATE vr_campaigns SET joined_count = joined_count + 1
        WHERE id = $1 AND EXISTS (SELECT 1 FROM started)
@@ -435,6 +448,7 @@ export async function startTask(req, res, id) {
      )
      SELECT COALESCE(
        (SELECT status FROM started),
+       (SELECT status FROM restarted),
        (SELECT status FROM vr_completions WHERE campaign_id = $1 AND user_id = $2)
      ) AS status`,
     [id, user.id],

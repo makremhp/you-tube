@@ -23,6 +23,47 @@ export const DEFAULT_TASK_REWARD_SETTINGS = Object.freeze({
   tiktokTaskReward: TIKTOK_TASK_REWARD,
 });
 
+/*
+ * أسعار باقات المعلنين (Telegram / TikTok): الخادم هو المرجع الوحيد، وتُحفظ في vr_platform_settings بمفتاح package_pricing.
+ * كل باقة: value = عدد المشتركين/المتابعين، price = سعر المعلن بالدولار. يُرفض أي نشر لا يطابق باقة محفوظة.
+ */
+export const DEFAULT_PACKAGE_PRICING = Object.freeze({
+  tiktok: Object.freeze([
+    { value: 100, price: 2 },
+    { value: 200, price: 3.9 },
+    { value: 350, price: 5.5 },
+    { value: 500, price: 7 },
+  ]),
+  telegram: Object.freeze([
+    { value: 100, price: 0.7 },
+    { value: 300, price: 1.9 },
+    { value: 500, price: 2.6 },
+    { value: 700, price: 3 },
+  ]),
+});
+
+function readTiers(value, fallback) {
+  if (!Array.isArray(value) || value.length !== fallback.length) return fallback.map((tier) => ({ ...tier }));
+  const tiers = value.map((tier) => ({ value: Number(tier?.value), price: Number(tier?.price) }));
+  const valid = tiers.every((tier) => Number.isSafeInteger(tier.value) && tier.value > 0 && tier.value <= 1_000_000
+    && Number.isFinite(tier.price) && tier.price >= 0.01 && tier.price <= 1_000_000);
+  return valid ? tiers.map((tier) => ({ value: tier.value, price: Number(tier.price.toFixed(6)) })) : fallback.map((tier) => ({ ...tier }));
+}
+
+export function normalizePackagePricing(value) {
+  const parsed = parseValue(value);
+  const source = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  return {
+    telegram: readTiers(source.telegram, DEFAULT_PACKAGE_PRICING.telegram),
+    tiktok: readTiers(source.tiktok, DEFAULT_PACKAGE_PRICING.tiktok),
+  };
+}
+
+export async function getPackagePricing() {
+  const rows = await sql.query(`SELECT value::text AS settings FROM vr_platform_settings WHERE key = 'package_pricing'`);
+  return normalizePackagePricing(rows[0]?.settings);
+}
+
 function parseValue(value) {
   if (typeof value !== 'string') return value;
   try { return JSON.parse(value); } catch { return null; }
