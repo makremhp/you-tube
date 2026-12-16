@@ -13,6 +13,7 @@ import {
   type AdProvider,
   type AdsteraAd,
 } from '@/lib/adsteraAds';
+import { setRewardAdBusy } from '@/components/social-ad-rotator';
 
 type DailyProgress = {
   day: string;
@@ -85,29 +86,6 @@ function appendAdsteraBanner(root: HTMLElement, ad: AdsteraAd) {
   root.appendChild(frame);
 }
 
-function appendAdsteraSocialCode(root: HTMLElement, ad: AdsteraAd) {
-  const parsedCode = new DOMParser().parseFromString(ad.code, 'text/html');
-  const scripts = Array.from(parsedCode.body.querySelectorAll('script'));
-
-  if (scripts.length === 0) {
-    root.insertAdjacentHTML('beforeend', ad.code);
-    return;
-  }
-
-  scripts.forEach((source) => {
-    const script = document.createElement('script');
-    Array.from(source.attributes).forEach(({ name, value }) => {
-      if (name !== 'src' && name !== 'async') script.setAttribute(name, value);
-    });
-    script.async = false;
-    const src = source.getAttribute('src');
-    if (src) script.src = new URL(src, document.baseURI).href;
-    script.textContent = source.textContent ?? '';
-    script.dataset.vidrewardAdstera = ad.id;
-    root.appendChild(script);
-  });
-}
-
 function AdsterraBannerSlot({
   ad,
   active,
@@ -148,36 +126,6 @@ function AdsterraBannerSlot({
   );
 }
 
-function AdsterraSocialScripts({
-  active,
-  ads,
-  refreshKey,
-}: {
-  active: boolean;
-  ads: AdsteraAd[];
-  refreshKey: number;
-}) {
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-
-    root.replaceChildren();
-    if (active) ads.forEach((ad) => appendAdsteraSocialCode(root, ad));
-    return () => root.replaceChildren();
-  }, [active, ads, refreshKey]);
-
-  return (
-    <div
-      ref={rootRef}
-      data-testid="adsterra-social-scripts"
-      aria-hidden="true"
-      className="adstera-social-scripts"
-    />
-  );
-}
-
 function AdsterraExperience({
   isArabic,
   provider,
@@ -186,7 +134,6 @@ function AdsterraExperience({
   claiming,
   claimError,
   banners,
-  socialAds,
 }: {
   isArabic: boolean;
   provider: AdProvider;
@@ -195,7 +142,6 @@ function AdsterraExperience({
   claiming: boolean;
   claimError: string;
   banners: AdsteraAd[];
-  socialAds: AdsteraAd[];
 }) {
   const [remaining, setRemaining] = useState(ADSTERRA_COUNTDOWN_SECONDS);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -322,11 +268,6 @@ function AdsterraExperience({
             </p>
           )}
         </div>
-        <AdsterraSocialScripts
-          active={active}
-          ads={socialAds}
-          refreshKey={refreshKey}
-        />
       </div>
       {!active && (
         <div
@@ -501,6 +442,12 @@ export function AdsPage({
   const [monetagFlow, setMonetagFlow] = useState<MonetagFlow>('idle');
   const monetagSessionRef = useRef<string | null>(null);
   const monetagBusy = monetagFlow === 'loading' || monetagFlow === 'first' || monetagFlow === 'second' || monetagFlow === 'confirming';
+
+  // يوقف إعلانات Social أثناء إعلان Monetag.
+  useEffect(() => {
+    setRewardAdBusy(monetagBusy);
+    return () => setRewardAdBusy(false);
+  }, [monetagBusy]);
 
   useEffect(() => {
     if (!userId) return;
@@ -777,7 +724,6 @@ export function AdsPage({
           provider={activeProvider}
           reward={config.adsteraReward}
           banners={activeBannerAds}
-          socialAds={activeSocialAds}
           onClaim={(sessionId) => { void completeAd(activeProvider, sessionId); }}
           claiming={claiming}
           claimError={claimError}
