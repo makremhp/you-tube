@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { formatTaskReward, useTaskRewards } from '@/lib/useTaskRewards';
 import { useLanguage } from '@/i18n';
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
-import { useLocalPricing } from '@/legacy/pricing';
+import { usePackagePricing } from '@/legacy/pricing';
 import { apiGet, ApiError, type YoutubeCampaignSettings } from '@/lib/api';
 import {
   createUniqueIdentifier, durationOptions, formatDuration,
@@ -29,7 +29,7 @@ export function AddPlatformCampaign({
 }) {
   const { dir } = useLanguage();
   const rewards = useTaskRewards();
-  const pricing = useLocalPricing();
+  const pricing = usePackagePricing();
   const [title, setTitle] = useState('');
   const [link, setLink] = useState('');
   const [image, setImage] = useState('');

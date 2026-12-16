@@ -507,34 +507,15 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
 
   const selectVideo = (video: Video) => {
     const now = Date.now();
-    let restoredElapsed = 0;
-    let restoredCredited = completedVideoIds.has(video.id);
-    let restoredSessionId = '';
-    let restoredStatus: AdvertisementSessionStatus = 'paused';
-    try {
-      const stored = window.localStorage.getItem(`vidreward.watch.${video.id}`);
-      if (stored) {
-        const parsed = JSON.parse(stored) as Partial<AdvertisementSession>;
-        if (parsed.videoId === video.id) {
-          const savedElapsed = Math.max(0, Number(parsed.elapsedMs) || 0);
-          const lastStartedAt = Number(parsed.lastStartedAt);
-          const activeElapsed = parsed.status === 'active' && Number.isFinite(lastStartedAt)
-            ? Math.max(0, now - lastStartedAt)
-            : 0;
-          restoredElapsed = Math.min(savedElapsed + activeElapsed, video.duration * 1000);
-          restoredSessionId = parsed.id ?? '';
-          restoredStatus = parsed.status === 'completed' ? 'completed' : 'paused';
-        }
-      }
-    } catch {
-      restoredElapsed = 0;
-    }
+    // العدّاد يبدأ دائمًا من الصفر عند فتح الفيديو: لا يُستعاد أي تقدم قديم من التخزين المحلي،
+    // ولا يبدأ الاحتساب إلا بعد الضغط على زر فتح الرابط.
+    const restoredCredited = completedVideoIds.has(video.id);
     const nextSession: AdvertisementSession = {
-      id: restoredSessionId || createUniqueIdentifier('ADS'),
+      id: createUniqueIdentifier('ADS'),
       videoId: video.id,
-      elapsedMs: restoredElapsed,
+      elapsedMs: 0,
       requiredMs: video.duration * 1000,
-      status: restoredElapsed >= video.duration * 1000 ? 'completed' : restoredStatus,
+      status: 'paused',
       credited: restoredCredited,
       lastStoppedAt: now,
     };
@@ -556,13 +537,10 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
       });
     }
     externalWatchPendingRef.current = false;
-    if (restoredElapsed > 0 && restoredElapsed < video.duration * 1000 && !restoredCredited) {
-      notify('warning', 'الإعلان غير مكتمل', 'تمت استعادة تقدم المشاهدة دون مكافأة. أكمل المدة المطلوبة ثم تحقق.');
-    }
-    watchElapsedRef.current = restoredElapsed;
+    watchElapsedRef.current = 0;
     watchSegmentStartedRef.current = null;
     setSelectedVideo(video);
-    setProgress(Math.floor(restoredElapsed / 1000));
+    setProgress(0);
     setIsPlaying(false);
   };
 
@@ -899,9 +877,17 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
           }
           saveWatchSession(selectedVideo, watchElapsedRef.current, 'active');
           setIsPlaying(true);
+          // الخادم يعيد ضبط بداية المشاهدة عند كل ضغطة على الرابط، فيُقاس الوقت من لحظة فتح الفيديو فعلًا.
+          apiPost(`tasks/${selectedVideo.id}/start`).catch(() => {
+            notify('warning', 'تعذر بدء المشاهدة', 'لم يسجل الخادم بداية المشاهدة. ارجع واضغط فتح الفيديو مرة أخرى.');
+          });
         }
       }} onComplete={() => creditViewer(selectedVideo)} onClose={() => {
         externalWatchPendingRef.current = false;
+        // إغلاق النافذة يوقف أي احتساب جارٍ ويصفّر العدّاد؛ لا يبقى جزء نشط يُحتسب لاحقًا.
+        watchSegmentStartedRef.current = null;
+        watchElapsedRef.current = 0;
+        setProgress(0);
         setSelectedVideo(null);
         setIsPlaying(false);
         setWatchSession(null);
