@@ -13,6 +13,7 @@ import {
 import { Router as WouterRouter } from 'wouter';
 import { apiGet } from '@/lib/api';
 import { ProtectionGate } from '@/components/protection-gate';
+import { SocialAdRotator } from '@/components/social-ad-rotator';
 
 const queryClient = new QueryClient();
 const LANDING_SEEN_KEY = 'vidreward-landing-seen';
@@ -145,6 +146,7 @@ function App() {
       <TooltipProvider>
         <LanguageProvider>
           <ProductExperience />
+          <SocialAdRotator />
         </LanguageProvider>
         <Toaster />
       </TooltipProvider>
