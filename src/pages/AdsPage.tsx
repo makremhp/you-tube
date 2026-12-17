@@ -574,7 +574,7 @@ export function AdsPage({
     const notifyIncomplete = () => onNotify?.('warning', isArabic ? 'لم يكتمل إعلان' : 'Ad not completed', '');
     let bothWatched = false;
     try {
-      const showAd = (window as unknown as { show_11993293?: MonetagShowAd }).show_11993293;
+      const showAd = (window as unknown as { show_12505411?: MonetagShowAd }).show_12505411;
       if (typeof showAd !== 'function') {
         setMonetagFlow('error');
         onNotify?.('warning', isArabic ? 'تحميل Monetag' : 'Loading Monetag', isArabic ? 'لم يتم تحميل إعلان Monetag بعد. حاول مجددًا بعد قليل.' : 'The Monetag SDK has not loaded yet. Try again in a moment.');

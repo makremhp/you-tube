@@ -11,7 +11,7 @@ import {
   WalletArtwork,
   type DepositMethod, type DepositRecord, type TelegramUser,
 } from '@/legacy/shared';
-import { apiPost, type ApiHistoryRecordRow } from '@/lib/api';
+import { apiGet, apiPost, type ApiHistoryRecordRow } from '@/lib/api';
 
 export function DepositPage({
   advertiserBalance,
@@ -36,8 +36,24 @@ export function DepositPage({
   const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
+  // الحد الأدنى للإيداع تحدده الإدارة ويفرضه الخادم؛ هنا للعرض ومنع الإرسال غير الصالح فقط.
+  const [minimums, setMinimums] = useState({ starsDepositMin: 1, web3DepositMin: 1 });
+  useEffect(() => {
+    let active = true;
+    const loadMinimums = () => {
+      apiGet<{ starsDepositMin: number; web3DepositMin: number }>('deposit/settings')
+        .then((settings) => {
+          if (active) setMinimums({ starsDepositMin: Number(settings.starsDepositMin) || 1, web3DepositMin: Number(settings.web3DepositMin) || 1 });
+        })
+        .catch(() => { /* نُبقي القيمة الافتراضية؛ الخادم يرفض أي مبلغ أقل من الحد */ });
+    };
+    loadMinimums();
+    window.addEventListener('focus', loadMinimums);
+    return () => { active = false; window.removeEventListener('focus', loadMinimums); };
+  }, []);
+  const minimumAmount = method === 'stars' ? minimums.starsDepositMin : minimums.web3DepositMin;
   const numericAmount = Number(amount);
-  const validAmount = Number.isFinite(numericAmount) && numericAmount >= 1 && numericAmount <= 10000;
+  const validAmount = Number.isFinite(numericAmount) && numericAmount >= minimumAmount && numericAmount <= 10000;
 
   const copyValue = async (value: string, key: string) => {
     try { await navigator.clipboard.writeText(value); } catch { /* clipboard may be unavailable in preview */ }
@@ -183,7 +199,7 @@ export function DepositPage({
                 ))}
               </div>
             </div>
-              <label className="mt-6 block text-xs font-bold text-slate-700">{t('المبلغ المطلوب (دولار)')}<div className="relative mt-2"><input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min="1" max="10000" step="0.01" placeholder="50.00" data-testid="input-deposit-amount" className="w-full rounded-xl border border-slate-200 bg-[#fbfcff] px-4 py-3 pl-16 text-sm outline-none transition placeholder:text-slate-300 focus:border-[#1557ee] focus:ring-4 focus:ring-blue-50" /><span className="absolute left-4 top-3 rounded-md bg-[#eafbf8] px-2 py-1 text-[10px] font-bold text-[#159b89]">USD</span></div></label>
+              <label className="mt-6 block text-xs font-bold text-slate-700">{t('المبلغ المطلوب (دولار)')}<div className="relative mt-2"><input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min={minimumAmount} max="10000" step="0.01" placeholder="50.00" data-testid="input-deposit-amount" className="w-full rounded-xl border border-slate-200 bg-[#fbfcff] px-4 py-3 pl-16 text-sm outline-none transition placeholder:text-slate-300 focus:border-[#1557ee] focus:ring-4 focus:ring-blue-50" /><span className="absolute left-4 top-3 rounded-md bg-[#eafbf8] px-2 py-1 text-[10px] font-bold text-[#159b89]">USD</span></div><span data-testid="text-deposit-minimum" className="mt-1.5 block text-[10px] font-semibold text-slate-400">{language === 'ar' ? `الحد الأدنى للإيداع: ${minimumAmount} ${method === 'stars' ? 'دولار' : 'USDT'}` : `Minimum deposit: ${minimumAmount} ${method === 'stars' ? 'USD' : 'USDT'}`}</span></label>
               <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-[11px] leading-5 text-amber-800"><div className="flex items-center gap-2 font-bold"><ShieldCheck className="h-4 w-4" /> {t('تنبيه قبل الدفع')}</div><p className="mt-1">{method === 'stars' ? t(`كل 1 دولار = 100 نجمة. سيدفع المستخدم ${Math.round(numericAmount * 100 || 0).toLocaleString('en-US')} نجمة عبر Telegram.`) : t('استخدم شبكة Polygon فقط، وأرسل المبلغ نفسه الموضح في الفاتورة.')}</p></div>
              {error && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-center text-xs font-bold leading-5 text-rose-600">{error}</div>}
                <Button type="button" data-testid="button-create-invoice" onClick={createInvoice} disabled={!validAmount} loading={isCreatingInvoice} loadingLabel={t('جاري إنشاء الفاتورة...')} variant="primary" size="lg" className="mt-6 flex w-full items-center justify-center gap-2 text-sm font-bold disabled:bg-slate-200 disabled:text-slate-400"><FileText className="h-4 w-4" /> {t('إنشاء فاتورة الإيداع')}</Button>
