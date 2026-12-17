@@ -35,6 +35,8 @@ async function probeIsBlocked() {
 }
 
 export async function detectAdBlocker(): Promise<boolean> {
+  // تعطيل مؤقت للفحص: VITE_ADBLOCK_CHECK=off في Vercel ثم Redeploy.
+  if (import.meta.env.VITE_ADBLOCK_CHECK === 'off') return false;
   if (typeof document === 'undefined' || !document.body) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   if (baitIsHidden()) return true;
