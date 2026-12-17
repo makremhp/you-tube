@@ -20,7 +20,7 @@ const KEEP = [
   'iframe[src*="doubleclick"]',
   'script[src*="google"]',
   'script[src*="telegram.org"]',
-  'script[src*="yoszi.com"]',
+  'script[src*="libtl.com"]',
 ].join(',');
 
 // أثناء إعلان المكافأة (Monetag) يتوقف التدوير حتى لا يغطيه أو يحذف عناصره.
