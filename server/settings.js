@@ -3,7 +3,7 @@ import {
   AD_DAILY_LIMIT, AD_REWARD, MONETAG_AD_DAILY_LIMIT, MONETAG_AD_REWARD,
   MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX,
   TELEGRAM_TASK_REWARD, TIKTOK_TASK_REWARD,
-  getYoutubeSettings as getEnvYoutubeSettings, roundMoney,
+  getYoutubeSettings as getEnvYoutubeSettings, normalizeDepositSettings, roundMoney,
 } from './config.js';
 
 /*
@@ -157,6 +157,12 @@ export async function getYoutubeSettings() {
 export async function getViewerReward(cpm) {
   const { viewerShare } = await getYoutubeSettings();
   return roundMoney((Number(cpm) / 1000) * (viewerShare / 100), 6);
+}
+
+// الحد الأدنى للإيداع لكل طريقة (يُقرأ عند كل طلب إيداع وعند إنشاء فاتورة Stars).
+export async function getDepositSettings() {
+  const rows = await sql.query(`SELECT value::text AS settings FROM vr_platform_settings WHERE key = 'deposit'`);
+  return normalizeDepositSettings(rows[0]?.settings);
 }
 
 export async function getTaskRewardSettings() {

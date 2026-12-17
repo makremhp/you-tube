@@ -2,9 +2,9 @@ import { sql } from './db.js';
 import { HttpError, ok } from './errors.js';
 import { readMoney, readNonNegativeInteger, readPositiveInteger, readText } from './validation.js';
 import { isAdmin, requireAdmin, telegramRequest } from './auth.js';
-import { MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX, normalizeWithdrawalSettings } from './config.js';
+import { MAX_DEPOSIT_AMOUNT, MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX, normalizeDepositSettings, normalizeWithdrawalSettings } from './config.js';
 import { getWithdrawalSettings } from './wallet.js';
-import { getAdSettings, getTaskRewardSettings, getYoutubeSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings, YOUTUBE_DURATIONS } from './settings.js';
+import { getAdSettings, getDepositSettings, getTaskRewardSettings, getYoutubeSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings, YOUTUBE_DURATIONS } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, sendAdminChannelNotification, sendNotification } from '../api/telegram/bot-messages.js';
 
 function paymentMethodLabel(method) {
@@ -112,6 +112,7 @@ export async function adminState(req, res) {
     users, deposits, withdrawals, campaigns, proofs, suspicious, adminAudit,
     maintenance: settings[0]?.maintenance === 'true',
     withdrawalSettings: await getWithdrawalSettings(),
+    depositSettings: await getDepositSettings(),
     adSettings: await getAdSettings(),
     taskRewardSettings: await getTaskRewardSettings(),
     youtubeSettings: await getYoutubeSettings(),
@@ -261,6 +262,26 @@ export async function setMaintenance(req, res) {
   );
   await recordAdminAction(admin.id, 'settings', 'maintenance', req.body.enabled ? 'enabled' : 'disabled');
   ok(res, { maintenance: rows[0]?.value === 'true' });
+}
+
+export async function setDepositSettings(req, res) {
+  const admin = await requireAdmin(req);
+  const body = req.body ?? {};
+  const starsDepositMin = readMoney(body.starsDepositMin, 1, MAX_DEPOSIT_AMOUNT);
+  const web3DepositMin = readMoney(body.web3DepositMin, 1, MAX_DEPOSIT_AMOUNT);
+  if (starsDepositMin === null || web3DepositMin === null) {
+    throw new HttpError(400, `Deposit minimums must be between 1 and ${MAX_DEPOSIT_AMOUNT}`);
+  }
+
+  const depositSettings = normalizeDepositSettings({ starsDepositMin, web3DepositMin });
+  await sql.query(
+    `INSERT INTO vr_platform_settings (key, value, updated_at)
+     VALUES ('deposit', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [JSON.stringify(depositSettings)],
+  );
+  await recordAdminAction(admin.id, 'settings', 'deposit-minimums', JSON.stringify(depositSettings));
+  ok(res, depositSettings);
 }
 
 export async function setWithdrawalSettings(req, res) {

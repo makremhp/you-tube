@@ -19,6 +19,7 @@ import {
   sendAdminNotification,
   setMaintenance,
   setWithdrawalSettings,
+  setDepositSettings,
   setAdSettings,
   setTaskRewardSettings,
   setPackagePricing,
@@ -41,6 +42,7 @@ import {
   listProofs,
   listWithdrawals,
   getPublicWithdrawalSettings,
+  getPublicDepositSettings,
 } from './wallet.js';
 import {
   completeMonetagStep,
@@ -142,6 +144,7 @@ export async function dispatch(req, res) {
     return;
   }
   if (method === 'GET' && key === 'withdrawal/settings') return getPublicWithdrawalSettings(req, res);
+  if (method === 'GET' && key === 'deposit/settings') return getPublicDepositSettings(req, res);
   if (method === 'GET' && key === 'settings/rewards') {
     ok(res, await getTaskRewardSettings());
     return;
@@ -223,6 +226,7 @@ export async function dispatch(req, res) {
   if (method === 'PATCH') {
     if (key === 'admin/settings/maintenance') return setMaintenance(req, res);
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
+    if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
     if (key === 'admin/settings/ads') return setAdSettings(req, res);
     if (key === 'admin/settings/rewards') return setTaskRewardSettings(req, res);
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);

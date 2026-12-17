@@ -2,10 +2,10 @@ import { sql } from './db.js';
 import { HttpError, ok } from './errors.js';
 import { isAdmin, requireUser } from './auth.js';
 import {
-  AD_MIN_INTERVAL_SECONDS,
+  AD_MIN_INTERVAL_SECONDS, MAX_DEPOSIT_AMOUNT,
   DEFAULT_WITHDRAWAL_SETTINGS, normalizeWithdrawalSettings,
 } from './config.js';
-import { getAdSettings, providerAdConfig } from './settings.js';
+import { getAdSettings, getDepositSettings, providerAdConfig } from './settings.js';
 import { newIdentifier, readHttpUrl, readMoney, readPositiveInteger, readText } from './validation.js';
 import { sendNotification } from '../api/telegram/bot-messages.js';
 
@@ -166,12 +166,20 @@ export async function getPublicWithdrawalSettings(_req, res) {
   ok(res, await getWithdrawalSettings());
 }
 
+export async function getPublicDepositSettings(_req, res) {
+  ok(res, await getDepositSettings());
+}
+
 export async function createDeposit(req, res) {
   const user = await requireUser(req);
   const body = req.body ?? {};
   const method = body.method === 'stars' || body.method === 'web3' ? body.method : null;
-  const amount = readMoney(body.amount, 1, 10000);
-  if (!method || !amount) throw new HttpError(400, 'Invalid request');
+  if (!method) throw new HttpError(400, 'Invalid request');
+  // الحد الأدنى تحدده الإدارة لكل طريقة ويفرضه الخادم (لا تكفي حدود الواجهة).
+  const depositSettings = await getDepositSettings();
+  const minimum = depositSettings[method === 'stars' ? 'starsDepositMin' : 'web3DepositMin'];
+  const amount = readMoney(body.amount, minimum, MAX_DEPOSIT_AMOUNT);
+  if (!amount) throw new HttpError(400, `Minimum deposit is ${minimum} ${method === 'stars' ? 'USD' : 'USDT'}`);
 
   let destination;
   let memoTag;

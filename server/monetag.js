@@ -211,7 +211,7 @@ export async function handleMonetagPostback(req, res, query) {
   const rewardEventType = query.get('reward_event_type') ?? '';
   const zoneId = query.get('zone_id') ?? '';
   const match = /^(MNT-[A-Z0-9-]{8,40})_([12])$/.exec(ymid);
-  if (!match || eventType !== 'impression' || rewardEventType !== 'valued' || zoneId !== '11993293') {
+  if (!match || eventType !== 'impression' || rewardEventType !== 'valued' || zoneId !== '12505411') {
     ok(res, { accepted: true, ignored: true });
     return;
   }

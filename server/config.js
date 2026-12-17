@@ -53,6 +53,11 @@ export const DEFAULT_WITHDRAWAL_SETTINGS = Object.freeze({
   binanceWithdrawMin: 1,
   web3WithdrawMin: 1,
 });
+export const DEFAULT_DEPOSIT_SETTINGS = Object.freeze({
+  starsDepositMin: 1,
+  web3DepositMin: 1,
+});
+export const MAX_DEPOSIT_AMOUNT = 10000;
 export const MIN_WATCH_TOLERANCE = 0.95;
 export const MAX_REQUESTED_VIEWS = 100_000_000;
 
@@ -71,6 +76,28 @@ export function normalizeWithdrawalSettings(value) {
   for (const key of Object.keys(normalized)) {
     const amount = Number(parsed[key]);
     if (Number.isFinite(amount) && amount > 0 && amount <= 100000) {
+      normalized[key] = Number(amount.toFixed(6));
+    }
+  }
+  return normalized;
+}
+
+// الحد الأدنى للإيداع لا يقل عن 1 دولار (السقف الفعلي القديم) ولا يزيد عن أقصى مبلغ إيداع.
+export function normalizeDepositSettings(value) {
+  let parsed = value;
+  if (typeof parsed === 'string') {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_DEPOSIT_SETTINGS };
+
+  const normalized = { ...DEFAULT_DEPOSIT_SETTINGS };
+  for (const key of Object.keys(normalized)) {
+    const amount = Number(parsed[key]);
+    if (Number.isFinite(amount) && amount >= 1 && amount <= MAX_DEPOSIT_AMOUNT) {
       normalized[key] = Number(amount.toFixed(6));
     }
   }
