@@ -208,6 +208,59 @@ describe('الرصيد والمعاملات المالية', () => {
     assert.equal(good.statusCode, 201);
   });
 
+  test('الحد الأدنى للإيداع تحدده الإدارة ويفرضه الخادم لكل طريقة', async () => {
+    const user = newUser();
+    await ensureUser(user);
+    const patchMin = async (starsDepositMin, web3DepositMin) => {
+      await resetLimits();
+      return call({ method: 'PATCH', path: 'admin/settings/deposit', user: ADMIN, body: { starsDepositMin, web3DepositMin } });
+    };
+    const deposit = async (body) => {
+      await resetLimits();
+      return call({ method: 'POST', path: 'deposits', user, body });
+    };
+    const starsBody = (amount) => ({ method: 'stars', amount, destination: 'https://t.me/$abcDEF123', memoTag: 'vidreward:1:x:1' });
+    try {
+      assert.equal((await patchMin(3, 7)).statusCode, 200);
+      assert.deepEqual((await call({ path: 'deposit/settings' })).body.data, { starsDepositMin: 3, web3DepositMin: 7 });
+
+      assert.equal((await deposit(starsBody(2.99))).statusCode, 400, 'Stars أقل من الحد');
+      assert.equal((await deposit(starsBody(3))).statusCode, 201, 'Stars عند الحد');
+      assert.equal((await deposit({ method: 'web3', amount: 6.99 })).statusCode, 400, 'Web3 أقل من الحد');
+      assert.equal((await deposit({ method: 'web3', amount: 7 })).statusCode, 201, 'Web3 عند الحد');
+
+      assert.equal((await patchMin(0.5, 7)).statusCode, 400, 'لا يقل الحد عن 1');
+      assert.equal((await patchMin(3, 10001)).statusCode, 400, 'لا يزيد الحد عن السقف');
+      assert.deepEqual((await call({ path: 'deposit/settings' })).body.data, { starsDepositMin: 3, web3DepositMin: 7 }, 'رفض التعديل لا يغيّر المحفوظ');
+    } finally {
+      await patchMin(1, 1);
+    }
+    assert.deepEqual((await call({ path: 'deposit/settings' })).body.data, { starsDepositMin: 1, web3DepositMin: 1 });
+  });
+
+  test('الحد الأدنى للسحب يفرضه الخادم ولا يُخصم رصيد عند الرفض', async () => {
+    const user = newUser();
+    await ensureUser(user);
+    await setBalances(user.id, { earned: 10 });
+    const patchMin = async (binanceWithdrawMin, web3WithdrawMin) => {
+      await resetLimits();
+      return call({ method: 'PATCH', path: 'admin/settings/withdrawal', user: ADMIN, body: { binanceWithdrawMin, web3WithdrawMin } });
+    };
+    const withdraw = async (amount) => {
+      await resetLimits();
+      return call({ method: 'POST', path: 'withdrawals', user, body: { method: 'binance', amount, destination: 'binance-1234' } });
+    };
+    try {
+      assert.equal((await patchMin(2, 5)).statusCode, 200);
+      assert.equal((await withdraw(1.99)).statusCode, 400);
+      assert.equal((await balanceOf(user.id)).earned, 10, 'لا خصم عند الرفض');
+      assert.equal((await withdraw(2)).statusCode, 201);
+      assert.equal((await balanceOf(user.id)).earned, 8);
+    } finally {
+      await patchMin(1, 1);
+    }
+  });
+
   test('تعديل رصيد مستخدم من الإدارة يُسجَّل بالقيم قبل وبعد في نفس العملية', async () => {
     const user = newUser();
     await ensureUser(user);
