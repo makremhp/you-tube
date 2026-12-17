@@ -1,5 +1,7 @@
 // @ts-ignore -- ملف JavaScript بدون تعريفات أنواع (يمنع خطأ TS7016 عند البناء)
 import { authenticate } from "../../../server/auth.js";
+// @ts-ignore -- ملف JavaScript بدون تعريفات أنواع
+import { getDepositSettings } from "../../../server/settings.js";
 
 type InvoiceRequest = { body?: { amountUsd?: unknown; telegramUserId?: unknown }; headers?: Record<string, string | string[] | undefined> };
 type InvoiceResponse = { status: (code: number) => InvoiceResponse; json: (body: unknown) => void };
@@ -27,8 +29,16 @@ export default async function handler(req: InvoiceRequest, res: InvoiceResponse)
   }
   const amountUsd = Number(req.body.amountUsd);
   const telegramUserId = verifiedUser.id;
-  if (!Number.isFinite(amountUsd) || amountUsd < 1 || amountUsd > 10000) {
-    res.status(400).json({ message: "أدخل مبلغًا بين 1 و10000 دولار." });
+  // الحد الأدنى تحدده الإدارة ويُقرأ من الخادم؛ السقف الأعلى ثابت.
+  let minimumUsd = 1;
+  try {
+    minimumUsd = Number((await getDepositSettings()).starsDepositMin) || 1;
+  } catch {
+    res.status(503).json({ message: "تعذر قراءة إعدادات الإيداع. حاول مرة أخرى." });
+    return;
+  }
+  if (!Number.isFinite(amountUsd) || amountUsd < minimumUsd || amountUsd > 10000) {
+    res.status(400).json({ message: `أدخل مبلغًا بين ${minimumUsd} و10000 دولار.` });
     return;
   }
   const normalizedAmountUsd = Number(amountUsd.toFixed(2));
