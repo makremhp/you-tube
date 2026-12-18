@@ -29,7 +29,7 @@ import {
   deleteCampaignAsAdmin,
 } from './admin.js';
 import { getPackagePricing, getTaskRewardSettings, getYoutubeSettings } from './settings.js';
-import { getSiteImageVersions, serveSiteImage, setSiteImage } from './siteImages.js';
+import { getSiteImageVersions, serveSiteImage, setSiteImage, setSiteImageSize } from './siteImages.js';
 import {
   claimAdReward,
   startAdBrowse,
@@ -243,6 +243,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
     if (key === 'admin/settings/youtube') return setYoutubeSettings(req, res);
     if (key === 'admin/settings/images') return setSiteImage(req, res);
+    if (key === 'admin/settings/image-size') return setSiteImageSize(req, res);
     if (resource === 'campaigns' && segments.length === 2) {
       const id = readPositiveInteger(segments[1], Number.MAX_SAFE_INTEGER);
       if (!id) throw new HttpError(400, 'Invalid request');

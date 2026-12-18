@@ -14,6 +14,9 @@ export const SITE_IMAGE_SLOTS = Object.freeze([
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const KEY_PREFIX = 'site_image:';
+const SIZE_PREFIX = 'site_image_size:';
+const MIN_SIDE = 8;
+const MAX_SIDE = 1200;
 
 function readSlot(value) {
   const slot = typeof value === 'string' ? value.trim() : '';
@@ -41,17 +44,41 @@ function readImage(value) {
   return { mime, data: bytes.toString('base64') };
 }
 
-// عام: يعيد إصدار كل صورة مخصصة { slot: version } لتبني الواجهة روابط مخزَّنة مؤقتًا.
+function readSide(value, label) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < MIN_SIDE || number > MAX_SIDE) {
+    throw new HttpError(400, `${label} يجب أن يكون عددًا صحيحًا بين ${MIN_SIDE} و${MAX_SIDE} بكسل`);
+  }
+  return number;
+}
+
+// عام: { images: { slot: version }, sizes: { slot: { width, height } } } لتبني الواجهة روابط مخزَّنة مؤقتًا وتطبّق الأحجام.
 export async function getSiteImageVersions(req, res) {
   const rows = await sql.query(
-    `SELECT key, value->>'v' AS v FROM vr_platform_settings WHERE key LIKE 'site_image:%'`,
+    `SELECT key,
+            CASE WHEN key LIKE 'site_image_size:%' THEN value::text ELSE value->>'v' END AS v
+     FROM vr_platform_settings WHERE key LIKE 'site_image%'`,
   );
-  const versions = {};
+  const images = {};
+  const sizes = {};
   for (const row of rows) {
-    const slot = String(row.key).slice(KEY_PREFIX.length);
-    if (SITE_IMAGE_SLOTS.includes(slot) && row.v) versions[slot] = String(row.v);
+    const key = String(row.key);
+    if (key.startsWith(SIZE_PREFIX)) {
+      const slot = key.slice(SIZE_PREFIX.length);
+      if (!SITE_IMAGE_SLOTS.includes(slot)) continue;
+      try {
+        const parsed = JSON.parse(row.v);
+        const width = Number.isSafeInteger(parsed?.width) ? parsed.width : null;
+        const height = Number.isSafeInteger(parsed?.height) ? parsed.height : null;
+        if (width || height) sizes[slot] = { width, height };
+      } catch { /* قيمة تالفة تُتجاهل */ }
+    } else if (key.startsWith(KEY_PREFIX)) {
+      const slot = key.slice(KEY_PREFIX.length);
+      if (SITE_IMAGE_SLOTS.includes(slot) && row.v) images[slot] = String(row.v);
+    }
   }
-  ok(res, versions);
+  ok(res, { images, sizes });
 }
 
 // عام: يخدم الصورة نفسها. الرابط يحمل ?v=<الإصدار> لذلك يمكن تخزينه مؤقتًا بأمان.
@@ -95,6 +122,32 @@ export async function setSiteImage(req, res) {
   );
   await recordImageAudit(admin.id, slot, 'updated');
   ok(res, { slot, version });
+}
+
+// للمشرف فقط: width / height بالبكسل لكل صورة. null للحقلين معًا = استرجاع الحجم الافتراضي.
+export async function setSiteImageSize(req, res) {
+  const admin = await requireAdmin(req);
+  const body = req.body ?? {};
+  const slot = readSlot(body.slot);
+  const width = readSide(body.width, 'العرض');
+  const height = readSide(body.height, 'الارتفاع');
+  const key = `${SIZE_PREFIX}${slot}`;
+
+  if (width === null && height === null) {
+    await sql.query(`DELETE FROM vr_platform_settings WHERE key = $1`, [key]);
+    await recordImageAudit(admin.id, slot, 'size-reset');
+    ok(res, { slot, width: null, height: null });
+    return;
+  }
+
+  await sql.query(
+    `INSERT INTO vr_platform_settings (key, value, updated_at)
+     VALUES ($1, $2::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [key, JSON.stringify({ width, height })],
+  );
+  await recordImageAudit(admin.id, slot, `size-${width ?? 'auto'}x${height ?? 'auto'}`);
+  ok(res, { slot, width, height });
 }
 
 async function recordImageAudit(adminId, slot, status) {
