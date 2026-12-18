@@ -175,22 +175,25 @@ async function runJob(job, startedAt) {
   }
 }
 
-// ملخص يومي واحد لكل مُحيل عن عمولات الأيام السابقة (لا رسالة لكل عمولة حتى لا يُغرق المستخدم ولا يتجاوز حد Telegram).
+// ملخص واحد لكل مُحيل: كل العمولات الجديدة تُجمع في رسالة، وبحد أقصى رسالة واحدة كل 5 دقائق
+// (لا رسالة لكل عمولة حتى لا يُغرق المستخدم ولا يتجاوز حد Telegram). العمولات المسحوبة تُستثنى.
 async function sendCommissionDigests(startedAt) {
   let sent = 0;
   while (Date.now() - startedAt < TIME_BUDGET_MS) {
     const batchStartedAt = Date.now();
-    // الحجز والتعليم في استعلام واحد: ما يُعلَّم لا يدخل ملخصًا آخر. العمولات المسحوبة تُستثنى.
+    // الحجز والتعليم في استعلام واحد: ما يُعلَّم لا يدخل ملخصًا آخر.
     const rows = await sql.query(
       `WITH picked AS (
-         SELECT DISTINCT referrer_id FROM vr_referral_commissions
-         WHERE notified_at IS NULL AND revoked_at IS NULL
-           AND created_at < date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+         SELECT DISTINCT c.referrer_id FROM vr_referral_commissions c
+         WHERE c.notified_at IS NULL AND c.revoked_at IS NULL 
+           AND NOT EXISTS (
+             SELECT 1 FROM vr_referral_commissions n
+             WHERE n.referrer_id = c.referrer_id AND n.notified_at > now() - interval '5 minutes'
+           )
          LIMIT $1
        ), marked AS (
          UPDATE vr_referral_commissions SET notified_at = now()
-         WHERE notified_at IS NULL AND revoked_at IS NULL
-           AND created_at < date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+         WHERE notified_at IS NULL AND revoked_at IS NULL 
            AND referrer_id IN (SELECT referrer_id FROM picked)
          RETURNING referrer_id, amount
        )
@@ -199,12 +202,12 @@ async function sendCommissionDigests(startedAt) {
       [BATCH_ONE_MESSAGE],
     );
     if (!rows.length) break;
-    const day = new Date().toISOString().slice(0, 10);
+    const stamp = Date.now();
     await Promise.all(rows.map((row) => sendNotification('referral_commission', row.referrerId, {
       amount: Number(row.total).toFixed(4).replace(/0+$/, '').replace(/\.$/, ''),
       count: String(row.count),
-      date: new Date(Date.now() - 86_400_000).toISOString(),
-    }, { eventId: `referral_commission_${row.referrerId}_${day}` })));
+      date: new Date().toISOString(),
+    }, { eventId: `referral_commission_${row.referrerId}_${stamp}` })));
     sent += rows.length;
     await sleep(Math.max(0, 1000 - (Date.now() - batchStartedAt)));
   }
