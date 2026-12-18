@@ -7,6 +7,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import {
   ArrowDownLeft,
+  ImagePlus,
   ArrowUpLeft,
   Activity,
   Award,
@@ -51,6 +52,7 @@ import {
 } from 'lucide-react';
 import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { LanguageProvider, useLanguage } from '@/i18n';
+import { SiteImage } from '@/lib/siteImages';
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 
 const queryClient = new QueryClient();
@@ -204,7 +206,7 @@ type TransactionStatus = 'تم' | 'قيد المعالجة' | 'تم الإلغا
 type PaymentMethod = 'stars' | 'binance' | 'web3';
 type DepositMethod = 'stars' | 'web3';
 type WithdrawMethod = 'binance' | 'web3';
-type AppScreen = 'overview' | 'campaigns' | 'campaign-detail' | 'watch' | 'publish' | 'achievements' | 'add' | 'deposit' | 'withdraw' | 'deposit-history' | 'withdraw-history' | 'telegram-tasks' | 'tiktok-tasks' | 'tiktok-task' | 'ads' | 'admin-overview' | 'admin-users' | 'admin-banned' | 'admin-deposits' | 'admin-withdrawals' | 'admin-campaigns' | 'admin-proofs' | 'admin-ads' | 'admin-ad-stats' | 'admin-settings' | 'admin-maintenance' | 'admin-notifications' | 'admin-notification-preview' | 'admin-suspicious' | 'admin-audit';
+type AppScreen = 'overview' | 'campaigns' | 'campaign-detail' | 'watch' | 'publish' | 'achievements' | 'add' | 'deposit' | 'withdraw' | 'deposit-history' | 'withdraw-history' | 'telegram-tasks' | 'tiktok-tasks' | 'tiktok-task' | 'ads' | 'admin-overview' | 'admin-users' | 'admin-banned' | 'admin-deposits' | 'admin-withdrawals' | 'admin-campaigns' | 'admin-proofs' | 'admin-ads' | 'admin-ad-stats' | 'admin-settings' | 'admin-maintenance' | 'admin-notifications' | 'admin-notification-preview' | 'admin-suspicious' | 'admin-audit' | 'admin-images';
 
 type DepositRecord = {
   id: string;
@@ -359,7 +361,7 @@ function BrandMark() {
   return (
     <div className="flex items-center gap-3" dir={dir}>
       <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[13px] bg-[#1557ee] shadow-[0_8px_20px_rgba(21,87,238,.24)]">
-        <img src={`${import.meta.env.BASE_URL}assets/vidreward-mark.png`} alt="VidReward" className="h-full w-full object-contain" />
+        <SiteImage slot="logo" alt="VidReward" className="h-full w-full object-contain" />
       </div>
       <div className="leading-none">
         <div className="font-display text-[17px] font-bold tracking-tight text-[#0f1f46]">VidReward</div>
@@ -371,11 +373,12 @@ function BrandMark() {
 
 type WalletArtworkMethod = PaymentMethod | 'balance';
 
-const walletArtwork: Record<WalletArtworkMethod, { src: string; alt: string }> = {
-  stars: { src: `${import.meta.env.BASE_URL}assets/stars-wallet.png`, alt: 'Stars wallet' },
-  web3: { src: `${import.meta.env.BASE_URL}assets/web3-wallet.png`, alt: 'محفظة Web3' },
-  binance: { src: `${import.meta.env.BASE_URL}assets/binance-wallet.png`, alt: 'محفظة Binance' },
-  balance: { src: `${import.meta.env.BASE_URL}assets/dollar-balance.png`, alt: 'رصيد بالدولار' },
+// الصور نفسها تُدار من لوحة الإدارة (صور المنصة)؛ هنا النص البديل فقط.
+const walletArtwork: Record<WalletArtworkMethod, { alt: string }> = {
+  stars: { alt: 'Stars wallet' },
+  web3: { alt: 'محفظة Web3' },
+  binance: { alt: 'محفظة Binance' },
+  balance: { alt: 'رصيد بالدولار' },
 };
 
 function WalletArtwork({
@@ -394,8 +397,8 @@ function WalletArtwork({
     lg: 'h-24 w-24',
   };
   return (
-    <img
-      src={walletArtwork[method].src}
+    <SiteImage
+      slot={method}
       alt={walletArtwork[method].alt}
       className={`wallet-artwork shrink-0 ${sizes[size]} ${className}`}
       data-testid={`img-wallet-${method}`}
@@ -448,6 +451,7 @@ function Sidebar({
         { icon: BarChart3, label: 'إحصائيات الإعلانات', screen: 'admin-ad-stats' as AppScreen },
         { icon: Settings2, label: 'الإعدادات', screen: 'admin-settings' as AppScreen },
         { icon: Activity, label: 'الصيانة', screen: 'admin-maintenance' as AppScreen },
+        { icon: ImagePlus, label: 'صور المنصة', screen: 'admin-images' as AppScreen },
         { icon: Share2, label: 'الإشعارات', screen: 'admin-notifications' as AppScreen },
         { icon: BellRing, label: 'معاينة إشعارات البوت', screen: 'admin-notification-preview' as AppScreen },
         { icon: Timer, label: 'مستخدمون مشبوهون', screen: 'admin-suspicious' as AppScreen },
