@@ -457,7 +457,7 @@ const templates = [
   template({
     id: "referral_commission", category: "users", image: "sheet1-r2-c1.jpg",
     title: { ar: "عمولة الإحالة", en: "Referral commission" },
-    description: { ar: "ملخص يومي واحد بما أُضيف إلى رصيدك من أرباح المدعوين.", en: "One daily summary of what was added to your balance from your referrals' earnings." },
+    description: { ar: "ملخص بما أُضيف إلى رصيدك من أرباح المدعوين (حتى رسالة واحدة كل 5 دقائق).", en: "A summary of what was added to your balance from your referrals' earnings (at most one message every 5 minutes)." },
     sample: { amount: "0.35", count: "4" }, buttonPayload: "referrals",
     render: (lang, v) => lang === "ar"
       ? card({
@@ -466,7 +466,7 @@ const templates = [
         fields: [
           htmlLine("المبلغ المضاف", amountText(v.amount, "USDT"), true),
           htmlLine("عدد العمليات", v.count),
-          htmlLine("اليوم", formatDate(v.date)),
+          htmlLine("الوقت", formatDate(v.date)),
         ],
         footer: "العمولة 20% من ربح المدعو، وتدفعها المنصة ولا تُخصم من رصيده.",
       })
@@ -476,7 +476,7 @@ const templates = [
         fields: [
           htmlLine("Amount added", amountText(v.amount, "USDT"), true),
           htmlLine("Operations", v.count),
-          htmlLine("Day", formatDate(v.date)),
+          htmlLine("Time", formatDate(v.date)),
         ],
         footer: "The commission is 20% of the invitee's earnings, paid by the platform and not deducted from them.",
       }),
