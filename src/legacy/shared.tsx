@@ -52,7 +52,7 @@ import {
 } from 'lucide-react';
 import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { LanguageProvider, useLanguage } from '@/i18n';
-import { SiteImage } from '@/lib/siteImages';
+import { SiteImage, SiteImageBox, useSiteImageBoxStyle } from '@/lib/siteImages';
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 
 const queryClient = new QueryClient();
@@ -360,9 +360,9 @@ function BrandMark() {
   const { dir } = useLanguage();
   return (
     <div className="flex items-center gap-3" dir={dir}>
-      <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[13px] bg-[#1557ee] shadow-[0_8px_20px_rgba(21,87,238,.24)]">
+      <SiteImageBox slot="logo" base={{ width: 40, height: 40 }} className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[13px] bg-[#1557ee] shadow-[0_8px_20px_rgba(21,87,238,.24)]">
         <SiteImage slot="logo" alt="VidReward" className="h-full w-full object-contain" />
-      </div>
+      </SiteImageBox>
       <div className="leading-none">
         <div className="font-display text-[17px] font-bold tracking-tight text-[#0f1f46]">VidReward</div>
         <div className="mt-1 text-[9px] font-semibold tracking-[.18em] text-slate-400">WATCH · EARN · GROW</div>
@@ -396,9 +396,12 @@ function WalletArtwork({
     md: 'h-16 w-16',
     lg: 'h-24 w-24',
   };
+  const pixels = { xs: 28, sm: 40, md: 64, lg: 96 }[size];
+  const boxStyle = useSiteImageBoxStyle(method, { width: pixels, height: pixels });
   return (
     <SiteImage
       slot={method}
+      style={boxStyle}
       alt={walletArtwork[method].alt}
       className={`wallet-artwork shrink-0 ${sizes[size]} ${className}`}
       data-testid={`img-wallet-${method}`}
