@@ -64,14 +64,6 @@ function readOrCreateSecurityValue(key: string, byteCount: number) {
   return created;
 }
 
-function readSecurityValue(key: string) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return securityStorageFallback.get(key) ?? null;
-  }
-}
-
 export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
   const headers: Record<string, string> = {};
   const initData = window.Telegram?.WebApp?.initData;
@@ -81,8 +73,6 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   if (/^[a-f0-9]{64}$/i.test(signals.fingerprint)) headers['x-device-fingerprint'] = signals.fingerprint;
   if (signals.timezone && signals.timezone.length <= 64) headers['x-client-timezone'] = signals.timezone;
   if (signals.webrtcIps) headers['x-client-webrtc-ips'] = signals.webrtcIps;
-  const securitySessionId = readSecurityValue('vr-security-session-id');
-  if (securitySessionId && /^[a-f0-9]{64}$/i.test(securitySessionId)) headers['x-security-session-id'] = securitySessionId;
   if (method !== 'GET') headers['x-request-nonce'] = randomHex(16);
   let savedLanguage: string | null = null;
   try {
@@ -116,14 +106,6 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
       : (arabic ? 'تعذر الاتصال بالخادم. تحقق من الإنترنت ثم حاول مرة أخرى.' : 'Could not reach the server. Check your internet connection and try again.'));
   } finally {
     window.clearTimeout(timer);
-  }
-  const returnedSessionId = response.headers.get('x-security-session-id');
-  if (returnedSessionId && /^[a-f0-9]{64}$/i.test(returnedSessionId)) {
-    try {
-      window.localStorage.setItem('vr-security-session-id', returnedSessionId);
-    } catch {
-      securityStorageFallback.set('vr-security-session-id', returnedSessionId);
-    }
   }
   let envelope: ApiEnvelope<T> | null = null;
   try {
@@ -195,7 +177,6 @@ type ApiHistoryRow = {
 type ApiProofRow = {
   campaignId: string;
   userId: number;
-  image: string;
   status: TaskProof['status'];
   submittedAt: string;
 };
@@ -234,7 +215,8 @@ export function toPromotion(row: ApiCampaignRow): PromotionCampaign {
     platform: row.platform === 'tiktok' ? 'tiktok' : 'telegram',
     title: row.title,
     link: row.link ?? '',
-    image: row.thumbnail ?? undefined,
+    // رابط الصورة من الخادم يبدأ بـ /api/ فيُسبق بمسار التطبيق.
+    image: row.thumbnail?.startsWith('/api/') ? `${import.meta.env.BASE_URL}${row.thumbnail.slice(1)}` : row.thumbnail ?? undefined,
     targetCount: Number(row.targetCount ?? 0),
     price: Number(row.price ?? 0),
     status: promotionStatuses.includes(row.status as PromotionCampaign['status']) ? row.status as PromotionCampaign['status'] : 'نشط',
@@ -278,7 +260,7 @@ export function toTaskProof(row: ApiProofRow): TaskProof {
   return {
     campaignId: String(row.campaignId),
     userId: Number(row.userId),
-    image: row.image,
+    image: '',
     status: row.status,
     submittedAt: row.submittedAt,
   };
