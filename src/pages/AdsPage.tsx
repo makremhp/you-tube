@@ -6,6 +6,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '@/i18n';
+import { SiteImage } from '@/lib/siteImages';
 import { apiPost, apiGet } from '@/lib/api';
 import {
   buildAdsteraDocument,
@@ -334,8 +335,8 @@ function RewardAdCard({
     >
       <div className="relative z-10 flex items-center gap-3 rounded-xl px-1.5 py-1">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg">
-            <img
-            src={`${import.meta.env.BASE_URL}assets/${isMonetag ? 'monetag-logo.jpg' : 'adstera-logo.jpeg'}`}
+            <SiteImage
+            slot={isMonetag ? 'monetag' : 'adstera'}
             alt={isMonetag ? 'Monetag' : 'Adsterra'}
             className="h-full w-full object-cover"
           />

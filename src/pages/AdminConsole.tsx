@@ -5,16 +5,18 @@ import { getEmbedUrl } from '@/legacy/shared';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { buildAdsteraDocument, deleteAdsteraAd, useAdsteraAds, type AdProvider, type AdsteraAd, type AdsteraFormat } from '@/lib/adsteraAds';
 import { useLanguage, type Language } from '@/i18n';
+import { SITE_IMAGE_SLOTS, refreshSiteImages, siteImageSrc, useSiteImages, type SiteImageSlot } from '@/lib/siteImages';
 
 type User = { id: number; name: string; username: string; avatar: string; photoUrl?: string; advertiserBalance: number; earnedBalance: number; status: 'نشط' | 'محظور'; bannedBySystem?: boolean; joinedAt: string; lastLogin: string; lastActive: string; invitedBy: string };
 type Row = { id: string; userId?: number; amount?: number; createdAt?: string; status?: string; [key: string]: any };
 type State = { users: User[]; deposits: Row[]; withdrawals: Row[]; campaigns: Row[]; proofs: Row[]; ads: Row[]; suspicious: Row[]; adminAudit: Row[]; settings: Record<string, any>; reports: Row[] };
 type AdStats = { day: string; monetag: { viewedToday: number; viewedTotal: number; pairsToday: number; pairsTotal: number; usersToday: number }; browsing: { tasksToday: number; tasksTotal: number; usersToday: number; usersTotal: number }; daily: Array<{ day: string; monetagAds: number; monetagPairs: number; browseTasks: number }> };
 type NotifyResult = { targeted: number; sent: number; failed: number; skipped?: number; withImage?: boolean; errors?: Array<{ reason: string; count: number }> };
+const MAX_SITE_IMAGE_CHARS = 2_400_000;
 const SETTINGS_KEY = 'vidreward.admin.settings.v1';
 const defaultSettings: Record<string, any> = { binanceWithdrawMin: 1, web3WithdrawMin: 1, starsDepositMin: 1, web3DepositMin: 1, taskReward: 0.02, youtubeViewerShare: 30, telegramTaskReward: 0.003, tiktokTaskReward: 0.01, monetagDailyLimit: 500, monetagReward: 0.0001, monetagAdsPerReward: 2, adsteraDailyLimit: 100, adsteraReward: 0.0001, maintenance: false };
 const emptyState: State = { users: [], deposits: [], withdrawals: [], campaigns: [], proofs: [], ads: [], suspicious: [], adminAudit: [], settings: defaultSettings, reports: [] };
-const labels: Record<string, string> = { overview:'نظرة عامة', users:'مستخدمو Telegram', banned:'المستخدمون المحظورون', deposits:'الإيداعات', 'deposit-detail':'تفاصيل المعاملة', withdrawals:'السحوبات', campaigns:'الحملات', proofs:'إثباتات المهام', ads:'مخزون Adstera', 'ad-stats':'إحصائيات الإعلانات', settings:'الإعدادات', maintenance:'الصيانة', notifications:'الإشعارات', 'notification-preview':'معاينة إشعارات البوت', suspicious:'مستخدمون مشبوهون', audit:'سجل إجراءات الإدارة' };
+const labels: Record<string, string> = { overview:'نظرة عامة', users:'مستخدمو Telegram', banned:'المستخدمون المحظورون', deposits:'الإيداعات', 'deposit-detail':'تفاصيل المعاملة', withdrawals:'السحوبات', campaigns:'الحملات', proofs:'إثباتات المهام', ads:'مخزون Adstera', 'ad-stats':'إحصائيات الإعلانات', settings:'الإعدادات', maintenance:'الصيانة', images:'صور المنصة', notifications:'الإشعارات', 'notification-preview':'معاينة إشعارات البوت', suspicious:'مستخدمون مشبوهون', audit:'سجل إجراءات الإدارة' };
 const cx = (...classes: Array<string | undefined>) => classes.filter(Boolean).join(' ');
 const cell = 'px-4 py-1.5 text-right align-middle';
 const btn = 'inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition hover:-translate-y-px disabled:opacity-40';
@@ -457,6 +459,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
         await loadRemote(true);
       }
     }} onPricingSave={async nextPricing=>{try{if(JSON.stringify([nextPricing.telegram,nextPricing.tiktok])!==JSON.stringify([pricing.telegram,pricing.tiktok]))await apiPatch('admin/settings/pricing',{telegram:nextPricing.telegram,tiktok:nextPricing.tiktok});if(JSON.stringify(nextPricing.youtube)!==JSON.stringify(pricing.youtube))await apiPatch('admin/settings/youtube',{cpmOptions:Object.fromEntries(nextPricing.youtube.map(tier=>[tier.value,tier.price]))});announce('تم حفظ الأسعار على الخادم')}catch(error){announce(error instanceof ApiError && error.message && error.message!=='Request failed' ? error.message : 'تعذر حفظ الأسعار على الخادم')}finally{notifyPricingUpdated()}}}/>;
+    if(page==='images') return <SiteImagesPanel announce={announce}/>;
     if(page==='maintenance') return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className={`p-5 sm:p-7 ${data.settings.maintenance?'bg-amber-50':'bg-emerald-50'}`}><span className={`grid h-12 w-12 place-items-center rounded-2xl ${data.settings.maintenance?'bg-amber-100 text-amber-700':'bg-emerald-100 text-emerald-700'}`}><Activity size={22}/></span><h2 className="mt-4 text-xl font-extrabold">{data.settings.maintenance?'الصيانة مفعّلة':'الخدمة تعمل بشكل طبيعي'}</h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">{data.settings.maintenance?'الطلبات الجديدة للمستخدمين متوقفة مؤقتًا. يبقى دخول المشرف متاحًا حتى تنتهي الصيانة.':'فعّل الصيانة لإيقاف واجهات المستخدم مؤقتًا مع الإبقاء على وصول المشرف إلى لوحة الإدارة.'}</p><button className={`${btn} mt-5 min-h-11 ${data.settings.maintenance?'bg-emerald-600 text-white':'bg-amber-500 text-white'}`} onClick={()=>{const enabled=!Boolean(data.settings.maintenance);apiPatch<{maintenance:boolean}>('admin/settings/maintenance',{enabled}).then(result=>{setData(d=>({...d,settings:{...d.settings,maintenance:result.maintenance}}));announce(enabled?'تم تفعيل وضع الصيانة':'تم إنهاء الصيانة')}).catch(()=>announce('تعذر تغيير وضع الصيانة'))}}>{data.settings.maintenance?'إنهاء الصيانة':'بدء الصيانة'}</button></div><div className="p-5 text-xs leading-6 text-slate-500">يُحفظ هذا الخيار على قاعدة البيانات، ويُطبّق من الخادم على طلبات المستخدمين. يستطيع المشرف متابعة الإدارة أثناء الصيانة.</div></section>;
     if(page==='notifications') return <NotificationPanel reports={data.reports} onSend={async r=>{const {image,...reportFields}=r;const result=await apiPost<NotifyResult>('admin/notifications/send',{title:r.title,message:r.message,recipientMode:r.recipientMode,userIds:r.userIds,buttonText:r.buttonText,buttonUrl:r.buttonUrl,image:image??undefined});const report={...reportFields,hasImage:Boolean(image),id:`NTF-${Date.now()}`,createdAt:new Date().toLocaleString('ar'),status:result.sent>0?`أُرسل ${result.sent} من ${result.targeted}${result.failed?` · تعذّر ${result.failed}`:''}`:`فشل الإرسال (${result.failed})`};setData(d=>({...d,reports:[report,...d.reports].slice(0,50)}));announce(result.sent>0?`تم إرسال الإشعار إلى ${result.sent} مستخدم${result.failed?` · تعذّر ${result.failed}`:''}`:'فشل الإرسال إلى جميع المستلمين');return result}}/>;
     if(page==='notification-preview') return <NotificationPreviewPanel appLanguage={appLanguage} onBack={()=>onPageChange('notifications')}/>;
@@ -581,6 +584,92 @@ async function prepareNotificationImage(file: File): Promise<string> {
  } finally {
   URL.revokeObjectURL(objectUrl);
  }
+}
+
+async function prepareSiteImage(file: File): Promise<string> {
+ if (!file.type.startsWith('image/')) throw new Error('اختر ملف صورة (PNG أو JPG أو WEBP)');
+ if (file.size > 20 * 1024 * 1024) throw new Error('حجم الصورة كبير جدًا (الحد 20MB)');
+ const objectUrl = URL.createObjectURL(file);
+ try {
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+   const element = new Image();
+   element.onload = () => resolve(element);
+   element.onerror = () => reject(new Error('تعذر قراءة الصورة، جرّب صورة أخرى'));
+   element.src = objectUrl;
+  });
+  const longest = Math.max(image.naturalWidth, image.naturalHeight);
+  if (!longest) throw new Error('تعذر قراءة الصورة، جرّب صورة أخرى');
+  // JPG يبقى JPG؛ غير ذلك يُحفظ PNG كي تبقى الشفافية.
+  const asJpeg = file.type === 'image/jpeg';
+  for (const side of [800, 600, 450, 320]) {
+   const scale = Math.min(1, side / longest);
+   const canvas = document.createElement('canvas');
+   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+   const context = canvas.getContext('2d');
+   if (!context) throw new Error('المتصفح لا يدعم معالجة الصور');
+   if (asJpeg) { context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height); }
+   context.drawImage(image, 0, 0, canvas.width, canvas.height);
+   const dataUrl = asJpeg ? canvas.toDataURL('image/jpeg', 0.88) : canvas.toDataURL('image/png');
+   if (dataUrl.length <= MAX_SITE_IMAGE_CHARS) return dataUrl;
+  }
+  throw new Error('تعذر تصغير الصورة بما يكفي، اختر صورة أصغر');
+ } finally {
+  URL.revokeObjectURL(objectUrl);
+ }
+}
+
+function SiteImagesPanel({announce}:{announce:(s:string)=>void}) {
+ const versions=useSiteImages();
+ const [busy,setBusy]=useState<SiteImageSlot|null>(null);
+ const [error,setError]=useState('');
+ const inputs=useRef<Partial<Record<SiteImageSlot,HTMLInputElement|null>>>({});
+ const failure=(e:unknown)=>e instanceof ApiError&&e.message&&e.message!=='Request failed'?e.message:e instanceof Error?e.message:'تعذر تنفيذ العملية';
+ const change=async(slot:SiteImageSlot,file:File|undefined)=>{
+  const input=inputs.current[slot]; if(!file){return}
+  setError(''); setBusy(slot);
+  try{
+   const image=await prepareSiteImage(file);
+   await apiPatch('admin/settings/images',{slot,image});
+   await refreshSiteImages();
+   announce('تم تغيير الصورة');
+  }catch(e){setError(failure(e))}
+  finally{setBusy(null); if(input)input.value=''}
+ };
+ const reset=async(slot:SiteImageSlot)=>{
+  setError(''); setBusy(slot);
+  try{
+   await apiPatch('admin/settings/images',{slot,image:null});
+   await refreshSiteImages();
+   announce('تم استرجاع الصورة الافتراضية');
+  }catch(e){setError(failure(e))}
+  finally{setBusy(null)}
+ };
+ return <section className="space-y-4">
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+   <h2 className="flex items-center gap-2 font-extrabold"><ImagePlus size={18} className="text-[#1557ee]"/>صور المنصة</h2>
+   <p className="mt-1 text-xs leading-5 text-slate-500">اختر صورة من جهازك لتبديل أي صورة في المنصة. تُحفظ على الخادم وتظهر لجميع المستخدمين فورًا، ويمكنك العودة للصورة الأصلية في أي وقت.</p>
+  </div>
+  {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
+  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+   {SITE_IMAGE_SLOTS.map(item=>{
+    const custom=Boolean(versions[item.slot]);
+    const working=busy===item.slot;
+    return <div key={item.slot} data-testid={`row-site-image-${item.slot}`} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
+     <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200"><img src={siteImageSrc(item.slot,versions)} alt={item.label} className="h-full w-full object-contain"/></span>
+     <div className="min-w-0 flex-1 basis-48">
+      <div className="flex flex-wrap items-center gap-2"><b className="text-sm">{item.label}</b><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${custom?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-500'}`}>{custom?'مخصصة':'الافتراضية'}</span></div>
+      <p className="mt-1 text-xs leading-5 text-slate-500">{item.where}</p>
+     </div>
+     <div className="flex gap-2">
+      <input ref={el=>{inputs.current[item.slot]=el}} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e=>void change(item.slot,e.target.files?.[0])}/>
+      <button type="button" data-testid={`button-change-image-${item.slot}`} disabled={busy!==null} className={primary} onClick={()=>inputs.current[item.slot]?.click()}><ImagePlus size={14}/>{working?'جارٍ الرفع…':'اختيار صورة'}</button>
+      {custom&&<button type="button" data-testid={`button-reset-image-${item.slot}`} disabled={busy!==null} className={soft} onClick={()=>void reset(item.slot)}><RefreshCw size={14}/>استرجاع الأصلية</button>}
+     </div>
+    </div>;
+   })}
+  </div>
+ </section>;
 }
 
 function NotificationPanel({reports,onSend}:{reports:Row[];onSend:(r:Record<string,any>)=>Promise<NotifyResult>}) {

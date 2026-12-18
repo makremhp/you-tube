@@ -6,6 +6,7 @@ import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useLanguage } from '@/i18n';
+import { SiteImage } from '@/lib/siteImages';
 import {
   createUniqueIdentifier,
   formatUsd, getTelegramUser,
@@ -814,7 +815,7 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_15%,rgba(239,68,68,.22),transparent_55%)]" />
         <section className="relative w-full max-w-lg overflow-hidden rounded-[2rem] border border-white/10 bg-slate-900/80 p-7 text-center shadow-[0_28px_90px_rgba(0,0,0,.45)] backdrop-blur sm:p-9">
           <div className="mx-auto grid h-56 w-56 max-w-full place-items-center rounded-full bg-black/25 p-3">
-            <img src={`${import.meta.env.BASE_URL}assets/account-banned.png`} alt={language === 'ar' ? 'رمز الحساب المحظور' : 'Blocked account illustration'} className="h-full w-full object-contain" />
+            <SiteImage slot="banned" alt={language === 'ar' ? 'رمز الحساب المحظور' : 'Blocked account illustration'} className="h-full w-full object-contain" />
           </div>
           <span className="mt-5 inline-flex rounded-full border border-rose-300/20 bg-rose-400/10 px-3 py-1 text-[11px] font-bold tracking-wide text-rose-200">{language === 'ar' ? 'حالة الحساب' : 'ACCOUNT STATUS'}</span>
           <h1 className="mt-4 text-2xl font-extrabold">{language === 'ar' ? 'تم حظر حسابك' : 'Your account is blocked'}</h1>
