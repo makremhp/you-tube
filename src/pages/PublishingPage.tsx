@@ -69,8 +69,12 @@ export function PublishingSystemPage({
     ? `بصراحة تجربة VidReward عجبتني 😄 بدأت أشاهد فيديوهات قصيرة في وقت فراغي، وكل مشاهدة مكتملة تضيف لي مكافأة على رصيدي 💸\n\nوالأجمل أنني أربح 20% من أرباح أي شخص يدخل عن طريق رابط الإحالة الخاص بي. إذا تحب تجربها وتربح من وقتك، ادخل من هنا 👇\n${promotionalLink}`
     : `Honestly, I have been enjoying VidReward 😄 I started watching short videos in my free time, and every completed view adds a reward to my balance 💸\n\nEven better, I earn 20% of the rewards of anyone who joins through my referral link. If you want to try it and earn from your time, join here 👇\n${promotionalLink}`;
   const [invitedUsers, setInvitedUsers] = useState(0);
+  const [referralEarningsValue, setReferralEarningsValue] = useState(0);
   useEffect(() => {
-    apiGet<{ invited: number }>('referrals').then((result) => setInvitedUsers(Number(result.invited) || 0)).catch(() => undefined);
+    apiGet<{ invited: number; earnings?: number }>('referrals').then((result) => {
+      setInvitedUsers(Number(result.invited) || 0);
+      setReferralEarningsValue(Number(result.earnings) || 0);
+    }).catch(() => undefined);
   }, []);
 
   const loadRecords = useCallback(async () => {
@@ -98,7 +102,7 @@ export function PublishingSystemPage({
     return () => window.clearInterval(timer);
   }, [status, loadRecords]);
 
-  const referralEarnings = '$0.00';
+  const referralEarnings = `$${referralEarningsValue.toFixed(referralEarningsValue > 0 && referralEarningsValue < 0.01 ? 4 : 2)}`;
   const statusConfig: Record<PublishStatus, {
     title: string;
     description: string;
