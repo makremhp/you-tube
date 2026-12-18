@@ -29,6 +29,7 @@ import {
   deleteCampaignAsAdmin,
 } from './admin.js';
 import { getPackagePricing, getTaskRewardSettings, getYoutubeSettings } from './settings.js';
+import { getSiteImageVersions, serveSiteImage, setSiteImage } from './siteImages.js';
 import {
   claimAdReward,
   startAdBrowse,
@@ -110,6 +111,16 @@ export async function dispatch(req, res) {
   }
 
   await ensureSchema();
+
+  // صور المنصة عامة (تظهر قبل تسجيل الدخول وأثناء الصيانة/الحظر) ولا تحتاج مصادقة.
+  if (method === 'GET' && key === 'settings/images') {
+    await getSiteImageVersions(req, res);
+    return;
+  }
+  if (method === 'GET' && resource === 'site-image' && segments.length === 2) {
+    await serveSiteImage(req, res, segments[1]);
+    return;
+  }
 
   if (method === 'GET' && key === 'monetag/postback') {
     await handleMonetagPostback(req, res, query);
@@ -231,6 +242,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/rewards') return setTaskRewardSettings(req, res);
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
     if (key === 'admin/settings/youtube') return setYoutubeSettings(req, res);
+    if (key === 'admin/settings/images') return setSiteImage(req, res);
     if (resource === 'campaigns' && segments.length === 2) {
       const id = readPositiveInteger(segments[1], Number.MAX_SAFE_INTEGER);
       if (!id) throw new HttpError(400, 'Invalid request');
