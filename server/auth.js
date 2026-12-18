@@ -92,10 +92,15 @@ export async function requireUser(req) {
   const user = rows[0];
   if (user?.is_new && user.invited_by) {
     const { sendNotification } = await import('../api/telegram/bot-messages.js');
-    await sendNotification('referral_joined', String(user.invited_by), {
+    // المفتاح يشمل وقت الإنشاء: إعادة تسجيل نفس الحساب بعد حذفه تُرسل إشعارًا جديدًا ولا تُعدّ مكررة.
+    // لا ينتظر الطلب أكثر من 3 ثوانٍ، ويُسجَّل سبب الفشل في سجلات الخادم.
+    const delivery = sendNotification('referral_joined', String(user.invited_by), {
       referralUsername: telegramUser.username ? `@${telegramUser.username}` : telegramUser.first_name,
       date: new Date().toISOString(),
-    }, { eventId: `referral_${telegramUser.id}` });
+    }, { eventId: `referral_${telegramUser.id}_${Date.now()}` }).then((result) => {
+      if (!result?.ok) console.error('referral_joined not delivered:', result?.reason ?? 'unknown');
+    }).catch(() => {});
+    await Promise.race([delivery, new Promise((resolve) => setTimeout(resolve, 3000))]);
   }
   // الحظر مطبّق على الخادم لكل مسارات المستخدم؛ المدير يبقى قادرًا على الوصول لأدوات الإدارة.
   if (user.status === 'محظور' && !isAdmin(user.id)) throw new HttpError(403, 'Account banned');

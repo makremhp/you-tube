@@ -4,8 +4,16 @@ import { requireUser } from './auth.js';
 
 export async function getReferrals(req, res) {
   const user = await requireUser(req);
-  const rows = await sql.query(`SELECT count(*)::int AS invited FROM vr_users WHERE invited_by = $1`, [user.id]);
-  ok(res, { invited: Number(rows[0]?.invited ?? 0) });
+  const [rows, earned] = await Promise.all([
+    sql.query(`SELECT count(*)::int AS invited FROM vr_users WHERE invited_by = $1`, [user.id]),
+    // العمولات الفعلية فقط؛ المسحوبة (revoked) لا تُحتسب.
+    sql.query(
+      `SELECT COALESCE(SUM(amount), 0)::float8 AS earnings FROM vr_referral_commissions
+       WHERE referrer_id = $1 AND revoked_at IS NULL`,
+      [user.id],
+    ),
+  ]);
+  ok(res, { invited: Number(rows[0]?.invited ?? 0), earnings: Number(earned[0]?.earnings ?? 0) });
 }
 
 // عمولة الإحالة: تدفعها المنصة (لا تُخصم من المدعو). صف واحد لكل ربح بفتاحه الفريد earning_key.

@@ -175,6 +175,42 @@ async function runJob(job, startedAt) {
   }
 }
 
+// ملخص يومي واحد لكل مُحيل عن عمولات الأيام السابقة (لا رسالة لكل عمولة حتى لا يُغرق المستخدم ولا يتجاوز حد Telegram).
+async function sendCommissionDigests(startedAt) {
+  let sent = 0;
+  while (Date.now() - startedAt < TIME_BUDGET_MS) {
+    const batchStartedAt = Date.now();
+    // الحجز والتعليم في استعلام واحد: ما يُعلَّم لا يدخل ملخصًا آخر. العمولات المسحوبة تُستثنى.
+    const rows = await sql.query(
+      `WITH picked AS (
+         SELECT DISTINCT referrer_id FROM vr_referral_commissions
+         WHERE notified_at IS NULL AND revoked_at IS NULL
+           AND created_at < date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+         LIMIT $1
+       ), marked AS (
+         UPDATE vr_referral_commissions SET notified_at = now()
+         WHERE notified_at IS NULL AND revoked_at IS NULL
+           AND created_at < date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+           AND referrer_id IN (SELECT referrer_id FROM picked)
+         RETURNING referrer_id, amount
+       )
+       SELECT referrer_id::text AS "referrerId", SUM(amount)::text AS total, COUNT(*)::int AS count
+       FROM marked GROUP BY referrer_id`,
+      [BATCH_ONE_MESSAGE],
+    );
+    if (!rows.length) break;
+    const day = new Date().toISOString().slice(0, 10);
+    await Promise.all(rows.map((row) => sendNotification('referral_commission', row.referrerId, {
+      amount: Number(row.total).toFixed(4).replace(/0+$/, '').replace(/\.$/, ''),
+      count: String(row.count),
+      date: new Date(Date.now() - 86_400_000).toISOString(),
+    }, { eventId: `referral_commission_${row.referrerId}_${day}` })));
+    sent += rows.length;
+    await sleep(Math.max(0, 1000 - (Date.now() - batchStartedAt)));
+  }
+  return sent;
+}
+
 export async function processNotificationJobs(req, res) {
   assertCron(req);
   const startedAt = Date.now();
@@ -191,6 +227,7 @@ export async function processNotificationJobs(req, res) {
     return;
   }
   let processed = 0;
+  let digests = 0;
   try {
     while (Date.now() - startedAt < TIME_BUDGET_MS) {
       // مهمة تنتظر retry_after توقف الطابور كله: حد Telegram على البوت لا على المهمة.
@@ -205,8 +242,9 @@ export async function processNotificationJobs(req, res) {
       await runJob(jobs[0], startedAt);
       processed += 1;
     }
+    digests = await sendCommissionDigests(startedAt);
   } finally {
     await sql.query(`UPDATE vr_notification_lease SET locked_until = now() WHERE id = 1`);
   }
-  ok(res, { busy: false, processed });
+  ok(res, { busy: false, processed, digests });
 }

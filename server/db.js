@@ -186,8 +186,10 @@ export function ensureSchema() {
           referred_id BIGINT NOT NULL,
           amount NUMERIC(18,6) NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-          revoked_at TIMESTAMPTZ
+          revoked_at TIMESTAMPTZ,
+          notified_at TIMESTAMPTZ
         )`,
+        `ALTER TABLE vr_referral_commissions ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ`,
         `CREATE TABLE IF NOT EXISTS vr_notification_jobs (
           id BIGSERIAL PRIMARY KEY,
           event_key TEXT NOT NULL UNIQUE,
