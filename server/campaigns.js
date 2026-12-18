@@ -16,6 +16,9 @@ import {
   readPositiveInteger,
   readText,
 } from './validation.js';
+import { referralCommissionCtes } from './referrals.js';
+import { assertPlatformLink } from './links.js';
+import { readCampaignImage } from './images.js';
 
 const PLATFORMS = ['youtube', 'telegram', 'tiktok'];
 const CAMPAIGN_STATUSES = ['نشط', 'مسودة', 'مكتمل', 'موقوف', 'بانتظار تحقق البوت'];
@@ -54,6 +57,20 @@ async function queryWithRetry(text, params) {
   }
 }
 
+// الصور المخزنة base64 تُرجع كرابط لا كمحتوى.
+export const THUMBNAIL_URL = `CASE WHEN c.thumbnail LIKE 'data:%' THEN '/api/campaigns/' || c.id || '/image' ELSE c.thumbnail END`;
+
+export async function getCampaignImage(res, id) {
+  const rows = await sql.query(`SELECT thumbnail FROM vr_campaigns WHERE id = $1`, [id]);
+  const match = /^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/s.exec(rows[0]?.thumbnail ?? '');
+  if (!match) throw new HttpError(404, 'Not found');
+  res.statusCode = 200;
+  res.setHeader('Content-Type', match[1]);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.end(Buffer.from(match[2], 'base64'));
+}
+
 const CAMPAIGN_COLUMNS = `
   c.id::text AS id,
   c.platform,
@@ -62,7 +79,7 @@ const CAMPAIGN_COLUMNS = `
   c.creator,
   c.link,
   c.link AS "youtubeUrl",
-  c.thumbnail,
+  ${THUMBNAIL_URL} AS thumbnail,
   c.duration,
   c.cpm::float8 AS cpm,
   c.reward::float8 AS reward,
@@ -121,7 +138,7 @@ export async function listPublicTasks(_req, res) {
             c.creator,
             c.link,
             c.link AS "youtubeUrl",
-            c.thumbnail,
+            ${THUMBNAIL_URL} AS thumbnail,
             c.duration,
             c.cpm::float8 AS cpm,
             c.reward::float8 AS reward,
@@ -307,6 +324,8 @@ export async function createCampaign(req, res) {
   const link = platform === 'youtube' && body.link === '' ? '' : readHttpUrl(body.link);
   if (!platform || !title || link === null) throw new HttpError(400, 'Invalid request');
 
+  if (link) assertPlatformLink(platform, link);
+
   if (platform === 'youtube') {
     await createYoutubeCampaign(req, res, user, body, title, link);
     return;
@@ -321,6 +340,7 @@ export async function createCampaign(req, res) {
   const packagePricing = await getPackagePricing();
   const matchedTier = packagePricing[platform].find((tier) => tier.value === targetCount && Math.abs(tier.price - price) < 0.0000005);
   if (!matchedTier) throw new HttpError(400, 'الباقة أو السعر غير مطابق لأسعار المنصة. حدّث الصفحة ثم أعد المحاولة.');
+  const image = readCampaignImage(body.image);
   let status = 'نشط';
   if (platform === 'telegram') {
     status = (await botIsChannelAdmin(link)) ? 'نشط' : 'بانتظار تحقق البوت';
@@ -358,7 +378,7 @@ export async function createCampaign(req, res) {
             EXISTS (SELECT 1 FROM duplicate) AS "isDuplicate"`,
     [
       user.id, platform, title, readText(body.description, 2000), link,
-      typeof body.image === 'string' && body.image.length <= 600000 ? body.image : null,
+      image,
       targetCount, price, taskReward, status,
     ],
   );
@@ -385,27 +405,41 @@ export async function updateCampaign(req, res, id) {
     `SELECT platform, link, status, admin_locked AS "adminLocked" FROM vr_campaigns WHERE id = $1 AND owner_id = $2`,
     [id, user.id],
   );
+  const current = currentRows[0];
+  if (!current) throw new HttpError(404, 'Not found');
   // الحملة التي أوقفتها الإدارة لا يستطيع مالكها إعادة تفعيلها أو تغيير حالتها.
-  if (currentRows[0]?.adminLocked && status) {
+  if (current.adminLocked && status) {
     throw new HttpError(403, 'تم إيقاف هذه الحملة من الإدارة ولا يمكن تغيير حالتها.');
   }
+  const linkChanged = link !== null && link !== current.link;
+  if (linkChanged) assertPlatformLink(current.platform, link);
   let nextStatus = status;
-  if (status === 'نشط') {
-    if (currentRows[0]?.platform === 'telegram' && !(await botIsChannelAdmin(link ?? currentRows[0].link))) {
-      nextStatus = 'بانتظار تحقق البوت';
+  if (current.platform === 'telegram') {
+    const target = status ?? current.status;
+    const activating = status === 'نشط';
+    const relinking = linkChanged && !current.adminLocked && (target === 'نشط' || target === 'بانتظار تحقق البوت');
+    if (activating || relinking) {
+      nextStatus = (await botIsChannelAdmin(link ?? current.link)) ? 'نشط' : 'بانتظار تحقق البوت';
     }
   }
+  // منع تغيير الرابط بعد أول مشاركة داخل نفس التحديث (joined_count يُحدّث على صف الحملة نفسه).
   const rows = await sql.query(
     `UPDATE vr_campaigns SET
        title = COALESCE($3, title),
        link = COALESCE($4, link),
        status = COALESCE($5, status)
      WHERE id = $1 AND owner_id = $2 AND (admin_locked = FALSE OR $5::text IS NULL)
+       AND ($4::text IS NULL OR $4::text = link OR (
+         joined_count = 0 AND NOT EXISTS (SELECT 1 FROM vr_completions WHERE campaign_id = $1)
+       ))
      RETURNING id::text AS id, status`,
     [id, user.id, title, link, nextStatus],
   );
-  if (!rows.length) throw new HttpError(404, 'Not found');
-  if (status) await notifyCampaignStatus(id, currentRows[0]?.status, rows[0].status);
+  if (!rows.length) {
+    if (linkChanged) throw new HttpError(409, 'لا يمكن تغيير الرابط بعد أول مشاركة في الإعلان.');
+    throw new HttpError(404, 'Not found');
+  }
+  if (nextStatus) await notifyCampaignStatus(id, current.status, rows[0].status);
   ok(res, rows[0]);
 }
 
@@ -503,6 +537,14 @@ export async function completeTask(req, res, id) {
          WHERE campaign_id = $1 AND user_id = $2 AND status = 'started'
            AND started_at <= now() - make_interval(secs => $4::float8)
            AND EXISTS (SELECT 1 FROM candidate)
+           -- الأحدث فقط صالح: أي فيديو آخر بدأه المستخدم بعد هذا يُبطل إكمال هذا.
+           AND NOT EXISTS (
+             SELECT 1 FROM vr_completions AS newer
+             JOIN vr_campaigns AS newer_campaign ON newer_campaign.id = newer.campaign_id
+             WHERE newer.user_id = $2 AND newer.campaign_id <> $1
+               AND newer_campaign.platform = 'youtube'
+               AND newer.started_at > vr_completions.started_at
+           )
          RETURNING reward, completed_at
        ), bump AS (
          UPDATE vr_campaigns SET completed_count = completed_count + 1, views = views + 1
@@ -512,7 +554,7 @@ export async function completeTask(req, res, id) {
          UPDATE vr_users SET earned_balance = earned_balance + $3
          WHERE id = $2 AND EXISTS (SELECT 1 FROM bump)
          RETURNING id
-       )
+       ), ${referralCommissionCtes(`SELECT 'task:' || $1::bigint || ':' || credit.id || ':' || extract(epoch FROM done.completed_at), credit.id, done.reward FROM done, credit`)}
        SELECT done.reward::float8 AS reward, done.completed_at AS "completedAt" FROM done, bump, credit`,
       [id, user.id, reward, requiredSeconds],
       );
@@ -561,7 +603,7 @@ export async function completeTask(req, res, id) {
          UPDATE vr_campaigns SET joined_count = joined_count + 1, completed_count = completed_count + 1
          WHERE id = $1 AND EXISTS (SELECT 1 FROM done)
          RETURNING id
-       )
+       ), ${referralCommissionCtes(`SELECT 'task:' || $1::bigint || ':' || credit.id || ':' || extract(epoch FROM done.completed_at), credit.id, done.reward FROM done, credit`)}
        SELECT reward::float8 AS reward, completed_at AS "completedAt" FROM done`,
       [id, user.id, campaign.reward ?? (await getTaskRewardSettings()).telegramTaskReward, campaign.link],
     );

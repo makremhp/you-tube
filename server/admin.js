@@ -1,9 +1,12 @@
 import { sql } from './db.js';
 import { HttpError, ok } from './errors.js';
-import { readMoney, readNonNegativeInteger, readPositiveInteger, readText } from './validation.js';
-import { isAdmin, requireAdmin, telegramRequest } from './auth.js';
+import { newIdentifier, readMoney, readNonNegativeInteger, readPositiveInteger, readText } from './validation.js';
+import { isAdmin, requireAdmin } from './auth.js';
 import { MAX_DEPOSIT_AMOUNT, MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX, normalizeDepositSettings, normalizeWithdrawalSettings } from './config.js';
 import { getWithdrawalSettings } from './wallet.js';
+import { referralCommissionCtes } from './referrals.js';
+import { THUMBNAIL_URL } from './campaigns.js';
+import { enqueueJob } from './notificationJobs.js';
 import { getAdSettings, getDepositSettings, getTaskRewardSettings, getYoutubeSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings, YOUTUBE_DURATIONS } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, sendAdminChannelNotification, sendNotification } from '../api/telegram/bot-messages.js';
 
@@ -69,16 +72,16 @@ export async function adminState(req, res) {
               COALESCE(campaign_budget, price)::float8 AS price,
               target_count AS "targetCount", requested_views AS "requestedViews",
               completed_count AS "completedCount", joined_count AS "joinedCount", views::float8 AS views,
-              cpm::float8 AS cpm, platform_share::float8 AS "platformShare", thumbnail AS image,
+              cpm::float8 AS cpm, platform_share::float8 AS "platformShare", ${THUMBNAIL_URL} AS image,
               CASE status WHEN 'نشط' THEN 'نشطة' WHEN 'موقوف' THEN 'موقوفة' WHEN 'مسودة' THEN 'بانتظار المراجعة' ELSE status END AS status
-       FROM vr_campaigns ORDER BY created_at DESC LIMIT 1000`,
+       FROM vr_campaigns c ORDER BY created_at DESC LIMIT 1000`,
     ),
     sql.query(
       `SELECT 'PRF-' || comp.campaign_id::text || '-' || comp.user_id::text AS id,
               comp.campaign_id::text AS "campaignId", comp.user_id::float8 AS "userId",
               'TASK-' || comp.campaign_id::text AS "taskId",
               CASE c.platform WHEN 'tiktok' THEN 'متابعة TikTok' ELSE 'اشتراك قناة' END AS "taskType",
-              COALESCE(comp.proof_image, '') AS image, comp.reward::float8 AS reward,
+              comp.reward::float8 AS reward,
               CASE comp.status WHEN 'approved' THEN 'معتمد' WHEN 'rejected' THEN 'مرفوض' ELSE 'قيد المراجعة' END AS status
        FROM vr_completions comp JOIN vr_campaigns c ON c.id = comp.campaign_id
        WHERE comp.proof_image IS NOT NULL
@@ -102,7 +105,7 @@ export async function adminState(req, res) {
   const publishProofs = await sql.query(
     `SELECT 'PUB-' || id::text AS id, '' AS "campaignId", user_id::float8 AS "userId",
             'PUBLISH-' || id::text AS "taskId", 'نظام النشر' AS "taskType",
-            COALESCE(images->>0, '') AS image, images AS images, reward::float8 AS reward,
+            reward::float8 AS reward,
             CASE status WHEN 'approved' THEN 'معتمد' WHEN 'rejected' THEN 'مرفوض' ELSE 'قيد المراجعة' END AS status,
             COALESCE(rejection_reason, '') AS "rejectionReason"
      FROM vr_publish_proofs ORDER BY created_at DESC LIMIT 500`,
@@ -119,7 +122,6 @@ export async function adminState(req, res) {
   });
 }
 
-const PHOTO_CAPTION_LIMIT = 1024;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 function readNotificationImage(value) {
@@ -134,55 +136,6 @@ function readNotificationImage(value) {
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   if (!isJpeg && !isPng) throw new HttpError(400, 'محتوى الملف ليس صورة صالحة');
   return { bytes, mime: isPng ? 'image/png' : 'image/jpeg', filename: isPng ? 'notification.png' : 'notification.jpg' };
-}
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function sendWithRetry(method, payload, options) {
-  let result = await telegramRequest(method, payload, options);
-  if (!result.ok && result.errorCode === 429 && result.retryAfter > 0 && result.retryAfter <= 5) {
-    await sleep(result.retryAfter * 1000 + 100);
-    result = await telegramRequest(method, payload, options);
-  }
-  return result;
-}
-
-/*
- * Delivers one notification to one chat. Returns { ok } or { ok:false, reason }.
- * With an image the photo is uploaded once; its file_id is reused for the rest of the broadcast.
- */
-async function deliverNotification(chatId, text, replyMarkup, image, photoCache) {
-  const captionFits = text.length <= PHOTO_CAPTION_LIMIT;
-  if (image) {
-    let photoResult;
-    if (photoCache.fileId) {
-      photoResult = await sendWithRetry('sendPhoto', {
-        chat_id: chatId,
-        photo: photoCache.fileId,
-        ...(captionFits ? { caption: text, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) } : {}),
-      });
-    } else {
-      const form = new FormData();
-      form.append('chat_id', chatId);
-      form.append('photo', new Blob([image.bytes], { type: image.mime }), image.filename);
-      if (captionFits) {
-        form.append('caption', text);
-        if (replyMarkup) form.append('reply_markup', JSON.stringify(replyMarkup));
-      }
-      photoResult = await sendWithRetry('sendPhoto', null, { form, timeoutMs: 30000 });
-      if (photoResult.ok) {
-        const sizes = Array.isArray(photoResult.result?.photo) ? photoResult.result.photo : [];
-        const fileId = sizes[sizes.length - 1]?.file_id;
-        if (typeof fileId === 'string' && fileId) photoCache.fileId = fileId;
-      }
-    }
-    if (!photoResult.ok) return { ok: false, reason: photoResult.description };
-    if (captionFits) return { ok: true };
-    const follow = await sendWithRetry('sendMessage', { chat_id: chatId, text, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
-    return follow.ok ? { ok: true } : { ok: false, reason: follow.description };
-  }
-  const message = await sendWithRetry('sendMessage', { chat_id: chatId, text, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
-  return message.ok ? { ok: true } : { ok: false, reason: message.description };
 }
 
 export async function sendAdminNotification(req, res) {
@@ -226,28 +179,14 @@ export async function sendAdminNotification(req, res) {
     replyMarkup = { inline_keyboard: [[{ text: buttonText, url: parsed.toString() }]] };
   }
 
-  let sent = 0;
-  let failed = 0;
-  const reasons = new Map();
-  const text = `${title}\n\n${message}`;
-  const photoCache = { fileId: null };
-  let offset = 0;
-  while (offset < recipients.length) {
-    // Until the first successful upload yields a reusable file_id, send one at a time.
-    const size = image && !photoCache.fileId ? 1 : 20;
-    const batch = recipients.slice(offset, offset + size);
-    offset += batch.length;
-    const results = await Promise.all(batch.map((chatId) => deliverNotification(chatId, text, replyMarkup, image, photoCache)));
-    for (const result of results) {
-      if (result.ok) { sent += 1; continue; }
-      failed += 1;
-      reasons.set(result.reason, (reasons.get(result.reason) ?? 0) + 1);
-    }
-    if (offset < recipients.length) await sleep(60);
-  }
-  const errors = [...reasons.entries()].map(([reason, count]) => ({ reason, count })).sort((x, y) => y.count - x.count).slice(0, 5);
-  await recordAdminAction(admin.id, 'notifications', 'broadcast', `sent:${sent};failed:${failed}${image ? ';image' : ''}`);
-  ok(res, { targeted: recipients.length, sent, failed, skipped, withImage: Boolean(image), errors });
+  await enqueueJob('broadcast', `broadcast:${newIdentifier('NTF')}`, {
+    text: `${title}\n\n${message}`,
+    replyMarkup: replyMarkup ?? null,
+    image: image ? { data: image.bytes.toString('base64'), mime: image.mime, filename: image.filename } : null,
+    ids: body.recipientMode === 'ids' ? recipients : null,
+  });
+  await recordAdminAction(admin.id, 'notifications', 'broadcast', `queued:${recipients.length}${image ? ';image' : ''}`);
+  ok(res, { targeted: recipients.length, sent: 0, failed: 0, skipped, withImage: Boolean(image), errors: [], queued: true });
 }
 
 export async function setMaintenance(req, res) {
@@ -737,7 +676,7 @@ export async function adminAction(req, res, collection, id) {
            UPDATE vr_users SET earned_balance = earned_balance + (SELECT reward FROM updated)
            WHERE $2 = 'approved' AND id = (SELECT user_id FROM updated)
            RETURNING id
-         ), audit AS (
+         ), ${referralCommissionCtes(`SELECT 'publish:' || $1::bigint, credit.id, updated.reward FROM credit, updated`)}, audit AS (
            INSERT INTO vr_admin_audit_log (admin_id, collection, record_id, new_status)
            SELECT $4::bigint, 'proofs', $5::text, $6::text FROM updated
          )
@@ -766,7 +705,7 @@ export async function adminAction(req, res, collection, id) {
          UPDATE vr_users SET earned_balance = earned_balance + (SELECT reward FROM updated)
          WHERE $3 = 'approved' AND id = (SELECT user_id FROM updated)
          RETURNING id
-       ), bump AS (
+       ), ${referralCommissionCtes(`SELECT 'proof:' || $1::bigint || ':' || credit.id, credit.id, updated.reward FROM credit, updated`)}, bump AS (
          UPDATE vr_campaigns SET completed_count = completed_count + 1
          WHERE $3 = 'approved' AND id = $1 AND EXISTS (SELECT 1 FROM updated)
          RETURNING id

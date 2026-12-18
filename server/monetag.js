@@ -4,6 +4,7 @@ import { HttpError, fail, ok } from './errors.js';
 import { requireUser } from './auth.js';
 import { getAdSettings } from './settings.js';
 import { newIdentifier } from './validation.js';
+import { referralCommissionCtes } from './referrals.js';
 import { MONETAG_ADS_PER_REWARD_MAX } from './config.js';
 
 const SESSION_ID_PATTERN = /^MNT-[A-Z0-9-]{8,40}$/;
@@ -85,7 +86,7 @@ async function settlePair(sessionId, step, action, userId = null, requireActive 
        SELECT session_id, user_id, day FROM credited
        ON CONFLICT (session_id) DO NOTHING
        RETURNING session_id
-     )
+     ), ${referralCommissionCtes(`SELECT 'monetag:' || session_id, user_id, $3::numeric FROM credited`)}
      SELECT changed.id,
             changed.rewarded_at IS NOT NULL AS settled,
             (EXISTS (SELECT 1 FROM credit_ledger)

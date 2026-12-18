@@ -9,6 +9,7 @@ import {
   listCampaigns,
   listTasks,
   listPublicTasks,
+  getCampaignImage,
   startTask,
   submitProof,
   updateCampaign,
@@ -56,6 +57,8 @@ import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
 import { readPositiveInteger, readText } from './validation.js';
+import { getProofImages } from './proofs.js';
+import { processNotificationJobs } from './notificationJobs.js';
 import { applyApiSecurity } from './security.js';
 import { assertNoVpn, inspectNetwork } from './network.js';
 import { handleNotificationPreview, sendAdminTestNotification } from '../api/telegram/bot-messages.js';
@@ -132,6 +135,18 @@ export async function dispatch(req, res) {
     return;
   }
 
+  if (method === 'GET' && key === 'notifications/process') {
+    await processNotificationJobs(req, res);
+    return;
+  }
+
+  // صورة الحملة عامة وقبل المصادقة وrate limit (تُحمّل عبر <img> دون ترويسات).
+  if (method === 'GET' && resource === 'campaigns' && segments[2] === 'image' && segments.length === 3) {
+    const id = readPositiveInteger(segments[1], Number.MAX_SAFE_INTEGER);
+    if (!id) throw new HttpError(400, 'Invalid request');
+    return getCampaignImage(res, id);
+  }
+
   // في الإنتاج لا نُرجع بيانات فارغة «ناجحة» عند غياب سر المصادقة؛ هذا خطأ إعداد يجب أن يظهر بوضوح.
   if (!process.env.TELEGRAM_BOT_TOKEN && isProductionEnv() && key !== 'youtube/settings') {
     fail(res, 503, 'Service unavailable');
@@ -192,6 +207,9 @@ export async function dispatch(req, res) {
       return getMonetagSession(req, res, readText(segments[3], 64));
     }
     if (key === 'proofs') return listProofs(req, res);
+    if (resource === 'proofs' && segments[2] === 'images' && segments.length === 3) {
+      return getProofImages(req, res, readText(segments[1], 64));
+    }
     if (key === 'publish/proofs') return listPublishProofs(req, res);
     if (key === 'deposits') return listDeposits(req, res);
     if (key === 'withdrawals') return listWithdrawals(req, res);

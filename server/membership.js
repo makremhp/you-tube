@@ -27,12 +27,23 @@ async function reverseLostMembershipRewards(userId, memberships) {
          AND completion.status = 'completed'
          AND completion.completed_at = candidates.completed_at
          AND completion.completed_at > now() - make_interval(days => $3::int)
-       RETURNING completion.campaign_id, completion.reward
+       RETURNING completion.campaign_id, completion.reward, completion.completed_at
      ), debit AS (
        UPDATE vr_users
        SET earned_balance = earned_balance - (SELECT COALESCE(SUM(reward), 0) FROM revoked)
        WHERE id = $1 AND EXISTS (SELECT 1 FROM revoked)
        RETURNING id
+     ), commission_revoked AS (
+       UPDATE vr_referral_commissions AS commission
+       SET revoked_at = now()
+       FROM revoked
+       WHERE commission.earning_key = 'task:' || revoked.campaign_id || ':' || $1::bigint || ':' || extract(epoch FROM revoked.completed_at)
+         AND commission.revoked_at IS NULL
+       RETURNING commission.referrer_id, commission.amount
+     ), commission_debit AS (
+       UPDATE vr_users SET earned_balance = vr_users.earned_balance - totals.total
+       FROM (SELECT referrer_id, SUM(amount) AS total FROM commission_revoked GROUP BY referrer_id) AS totals
+       WHERE vr_users.id = totals.referrer_id
      ), campaign_counts AS (
        UPDATE vr_campaigns AS campaign
        SET completed_count = GREATEST(0, campaign.completed_count - counts.revoked_count)

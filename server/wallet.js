@@ -8,6 +8,7 @@ import {
 import { getAdSettings, getDepositSettings, providerAdConfig } from './settings.js';
 import { newIdentifier, readHttpUrl, readMoney, readPositiveInteger, readText } from './validation.js';
 import { sendNotification } from '../api/telegram/bot-messages.js';
+import { referralCommissionCtes } from './referrals.js';
 
 const MAX_PENDING_DEPOSITS = 20;
 
@@ -78,7 +79,7 @@ export async function claimAdReward(req, res, provider = 'adstera') {
          SET count = ${rewardsTable}.count + 1, last_at = now()
          WHERE ${rewardsTable}.count < $2
            AND ${rewardsTable}.last_at <= now() - make_interval(secs => $4::float8)
-       RETURNING count
+       RETURNING count, last_at
      ), mark AS (
        UPDATE vr_ad_browse_sessions SET claimed = TRUE
        WHERE $5::boolean = TRUE AND id = $6::text AND user_id = $1 AND EXISTS (SELECT 1 FROM bump)
@@ -86,7 +87,7 @@ export async function claimAdReward(req, res, provider = 'adstera') {
         UPDATE vr_users SET earned_balance = earned_balance + $3
        WHERE id = $1 AND EXISTS (SELECT 1 FROM bump)
        RETURNING id
-     )
+     ), ${referralCommissionCtes(`SELECT 'ad:${rewardsTable}:' || credit.id || ':' || extract(epoch FROM bump.last_at), credit.id, $3::numeric FROM credit, bump`)}
      SELECT count FROM bump`,
     [user.id, limit, reward, AD_MIN_INTERVAL_SECONDS, requireSession, sessionId, AD_BROWSE_TOLERANCE],
   );
@@ -128,7 +129,6 @@ export async function listProofs(req, res) {
   const rows = await sql.query(
     `SELECT campaign_id::text AS "campaignId",
             user_id::float8 AS "userId",
-            COALESCE(proof_image, '') AS image,
             CASE status WHEN 'approved' THEN 'معتمد' WHEN 'rejected' THEN 'مرفوض' ELSE 'قيد المراجعة' END AS status,
             started_at AS "submittedAt"
      FROM vr_completions

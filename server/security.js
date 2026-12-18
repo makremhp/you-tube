@@ -1,11 +1,10 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { sql } from './db.js';
 import { HttpError } from './errors.js';
 import { requestIp } from './ip.js';
 import { isAdmin } from './auth.js';
 
 const RATE_WINDOW_MS = 5_000;
-const SESSION_TTL_HOURS = 24;
 const NONCE_TTL_HOURS = 24;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 let lastCleanupAt = 0;
@@ -214,97 +213,6 @@ async function enforceDeviceLimit({ userId, deviceHash, fingerprintHash, ipHash,
   if (deviceAllowedCache.size > 5000) deviceAllowedCache.clear();
 }
 
-async function registerDeviceSession({ userId, deviceHash, ipHash, suppliedSessionId, route, method }) {
-  const current = await sql.query(
-    `SELECT session_id
-     FROM vr_security_sessions
-     WHERE user_id = $1 AND device_hash = $2 AND expires_at > now()
-     LIMIT 1`,
-    [userId, deviceHash],
-  );
-
-  let sessionId = current[0]?.session_id;
-  if (sessionId) {
-    if (suppliedSessionId && suppliedSessionId !== sessionId) {
-      await recordSecurityEvent({
-        userId,
-        eventType: 'session_replaced',
-        route,
-        method,
-        ipHash,
-        deviceHash,
-        details: {},
-        key: eventKey('session-replaced', userId, deviceHash, suppliedSessionId),
-      });
-    }
-    await sql.query(
-      `UPDATE vr_security_sessions
-       SET last_seen_at = now(),
-           ip_hash = COALESCE($3, ip_hash),
-           expires_at = now() + make_interval(hours => $4::int)
-       WHERE user_id = $1 AND device_hash = $2`,
-      [userId, deviceHash, ipHash, SESSION_TTL_HOURS],
-    );
-    return sessionId;
-  }
-
-  const otherAccounts = await sql.query(
-    `SELECT COUNT(DISTINCT user_id)::int AS count
-     FROM vr_security_sessions
-     WHERE device_hash = $1
-       AND user_id <> $2
-       AND last_seen_at > now() - interval '30 days'`,
-    [deviceHash, userId],
-  );
-  const linkedAccounts = Number(otherAccounts[0]?.count ?? 0);
-  if (linkedAccounts > 0) {
-    const day = new Date().toISOString().slice(0, 10);
-    await recordSecurityEvent({
-      userId,
-      eventType: 'device_shared_between_accounts',
-      route,
-      method,
-      ipHash,
-      deviceHash,
-      details: { otherAccounts: linkedAccounts },
-      key: eventKey('shared-device', userId, deviceHash, day),
-    });
-  }
-
-  const generatedSessionId = randomBytes(32).toString('hex');
-  const rows = await sql.query(
-    `INSERT INTO vr_security_sessions
-       (session_id, user_id, device_hash, ip_hash, expires_at)
-     VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5::int))
-     ON CONFLICT (user_id, device_hash)
-     DO UPDATE SET
-       session_id = CASE
-         WHEN vr_security_sessions.expires_at <= now() THEN EXCLUDED.session_id
-         ELSE vr_security_sessions.session_id
-       END,
-       ip_hash = COALESCE(EXCLUDED.ip_hash, vr_security_sessions.ip_hash),
-       last_seen_at = now(),
-       expires_at = now() + make_interval(hours => $5::int)
-     RETURNING session_id`,
-    [generatedSessionId, userId, deviceHash, ipHash, SESSION_TTL_HOURS],
-  );
-  sessionId = rows[0]?.session_id ?? generatedSessionId;
-
-  if (suppliedSessionId && suppliedSessionId !== sessionId) {
-    await recordSecurityEvent({
-      userId,
-      eventType: 'session_replaced',
-      route,
-      method,
-      ipHash,
-      deviceHash,
-      details: {},
-      key: eventKey('session-replaced', userId, deviceHash, suppliedSessionId),
-    });
-  }
-  return sessionId;
-}
-
 async function consumeRequestNonce({ userId, nonce, route, method, ipHash, deviceHash }) {
   if (!/^[a-f0-9]{32}$/i.test(nonce ?? '')) {
     await recordSecurityEvent({
@@ -357,7 +265,7 @@ async function cleanupOldSecurityRecords(now) {
   }
 }
 
-export async function applyApiSecurity(req, res, authUser, routeKey) {
+export async function applyApiSecurity(req, _res, authUser, routeKey) {
   if (!sql) return;
 
   const method = String(req.method ?? 'GET').toUpperCase();
@@ -436,18 +344,6 @@ export async function applyApiSecurity(req, res, authUser, routeKey) {
         deviceHash,
       });
     }
-
-    const suppliedSessionId = readHeader(req, 'x-security-session-id');
-    const validSessionId = typeof suppliedSessionId === 'string' && /^[a-f0-9]{64}$/i.test(suppliedSessionId);
-    const sessionId = await registerDeviceSession({
-      userId,
-      deviceHash,
-      ipHash,
-      suppliedSessionId: validSessionId ? suppliedSessionId.toLowerCase() : null,
-      route,
-      method,
-    });
-    res.setHeader('x-security-session-id', sessionId);
   }
 
   await cleanupOldSecurityRecords(Date.now());

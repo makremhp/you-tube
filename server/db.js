@@ -179,6 +179,31 @@ export function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           PRIMARY KEY (user_id, achievement_id, claim_day)
         )`,
+        // لا مفاتيح أجنبية عمدًا: سجل العمولات يبقى للمراجعة ولا يعطّل حذف المستخدم أو الحملة.
+        `CREATE TABLE IF NOT EXISTS vr_referral_commissions (
+          earning_key TEXT PRIMARY KEY,
+          referrer_id BIGINT NOT NULL,
+          referred_id BIGINT NOT NULL,
+          amount NUMERIC(18,6) NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          revoked_at TIMESTAMPTZ
+        )`,
+        `CREATE TABLE IF NOT EXISTS vr_notification_jobs (
+          id BIGSERIAL PRIMARY KEY,
+          event_key TEXT NOT NULL UNIQUE,
+          kind TEXT NOT NULL,
+          payload JSONB NOT NULL,
+          cursor BIGINT NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'pending',
+          sent INTEGER NOT NULL DEFAULT 0,
+          failed INTEGER NOT NULL DEFAULT 0,
+          not_before TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        `CREATE TABLE IF NOT EXISTS vr_notification_lease (
+          id INTEGER PRIMARY KEY,
+          locked_until TIMESTAMPTZ NOT NULL
+        )`,
         `CREATE TABLE IF NOT EXISTS vr_suspicious_signals (
           id BIGSERIAL PRIMARY KEY,
           user_id BIGINT NOT NULL REFERENCES vr_users(id),
