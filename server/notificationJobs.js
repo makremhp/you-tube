@@ -20,6 +20,8 @@ export async function enqueueJob(kind, eventKey, payload) {
      ON CONFLICT (event_key) DO NOTHING`,
     [eventKey, kind, JSON.stringify(payload)],
   );
+  // على Vercel Hobby لا يوجد cron كل دقيقة: نشغّل الطابور من نفس الطلب بعد إرسال الرد.
+  kickNotifications({ force: true });
 }
 
 function assertCron(req) {
@@ -214,8 +216,15 @@ async function sendCommissionDigests(startedAt) {
   return sent;
 }
 
-export async function processNotificationJobs(req, res) {
-  assertCron(req);
+async function hasPendingWork() {
+  const rows = await sql.query(
+    `SELECT (EXISTS (SELECT 1 FROM vr_notification_jobs WHERE status = 'pending')
+          OR EXISTS (SELECT 1 FROM vr_referral_commissions WHERE notified_at IS NULL AND revoked_at IS NULL)) AS pending`,
+  );
+  return rows[0]?.pending === true;
+}
+
+async function runProcessor() {
   const startedAt = Date.now();
   // قفل واحد عام: لا يعمل مرسلان معًا فلا يتجاوز المعدّل ولا يتكرر الإرسال.
   const lease = await sql.query(
@@ -225,10 +234,7 @@ export async function processNotificationJobs(req, res) {
      RETURNING id`,
     [LEASE_SECONDS],
   );
-  if (!lease.length) {
-    ok(res, { busy: true, processed: 0 });
-    return;
-  }
+  if (!lease.length) return { busy: true, processed: 0 };
   let processed = 0;
   let digests = 0;
   try {
@@ -249,5 +255,31 @@ export async function processNotificationJobs(req, res) {
   } finally {
     await sql.query(`UPDATE vr_notification_lease SET locked_until = now() WHERE id = 1`);
   }
-  ok(res, { busy: false, processed, digests });
+  return { busy: false, processed, digests };
+}
+
+// يشغّل الطابور في الخلفية بعد رد الطلب الحالي (waitUntil) إن وُجد عمل معلّق.
+// بلا cron خارجي: يُستدعى بعد إنشاء أي مهمة، وبحد أقصى مرة كل 30 ثانية لكل نسخة عند نشاط المستخدمين.
+// خارج Vercel (اختبارات/تطوير) لا يوجد waitUntil فلا يفعل شيئًا.
+const KICK_INTERVAL_MS = 30_000;
+let lastKickAt = 0;
+
+export function kickNotifications({ force = false } = {}) {
+  const context = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+  if (typeof context?.waitUntil !== 'function') return;
+  const now = Date.now();
+  if (!force && now - lastKickAt < KICK_INTERVAL_MS) return;
+  lastKickAt = now;
+  context.waitUntil((async () => {
+    try {
+      if (await hasPendingWork()) await runProcessor();
+    } catch (error) {
+      console.error('Notification kick failed:', error instanceof Error ? error.message : 'unknown');
+    }
+  })());
+}
+
+export async function processNotificationJobs(req, res) {
+  assertCron(req);
+  ok(res, await runProcessor());
 }
