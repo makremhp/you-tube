@@ -842,8 +842,22 @@ const extraDynamicTranslations: Array<[RegExp, (match: RegExpExecArray) => strin
   [/^يجب اختيار إعداد CPM صالح وطلب (.+) مشاهدة على الأقل\.$/, (match) => `Choose a valid CPM option and request at least ${match[1]} views.`],
 ];
 
+Object.assign(extraExactTranslations, {
+  'رابط Telegram يجب أن يبدأ بـ https://t.me/': 'Telegram links must start with https://t.me/',
+  'الرابط يجب أن يكون من tiktok.com': 'The link must be from tiktok.com',
+  'الرابط يجب أن يكون من youtube.com أو youtu.be': 'The link must be from youtube.com or youtu.be',
+  'لا يمكن تغيير الرابط بعد أول مشاركة في الإعلان.': 'The link cannot be changed after the first participation.',
+  'صورة الإعلان غير صالحة. استخدم JPG أو PNG أو WEBP.': 'Invalid ad image. Use JPG, PNG or WEBP.',
+  'حجم صورة الإعلان يجب ألا يتجاوز 200KB.': 'The ad image must not exceed 200KB.',
+  'محتوى الملف ليس صورة صالحة.': 'The file is not a valid image.',
+  'تعذر قراءة الصورة. اختر صورة أخرى.': 'Could not read the image. Choose another one.',
+  'تعذر تحميل الصورة': 'Could not load the image',
+});
 Object.assign(exactTranslations, extraExactTranslations);
 dynamicTranslations.push(...extraDynamicTranslations);
+
+// تُرتَّب مرة واحدة: الأطول أولًا.
+const sortedFragments = Object.entries(fragmentTranslations).sort(([left], [right]) => right.length - left.length);
 
 export function translateText(value: string, language: Language): string {
   if (language === 'ar' || !value.trim()) return value;
@@ -860,11 +874,9 @@ export function translateText(value: string, language: Language): string {
     .replaceAll(' عبر Telegram', ' through Telegram')
     .replaceAll('نجمة', 'Stars')
     .replaceAll('نجوم', 'Stars');
-  Object.entries(fragmentTranslations)
-    .sort(([left], [right]) => right.length - left.length)
-    .forEach(([arabic, english]) => {
-      translated = translated.replaceAll(arabic, english);
-    });
+  sortedFragments.forEach(([arabic, english]) => {
+    translated = translated.replaceAll(arabic, english);
+  });
   return translated;
 }
 
@@ -912,14 +924,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     window.addEventListener('focus', syncBrowserLanguage);
     window.addEventListener('pageshow', syncBrowserLanguage);
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    const languagePoll = window.setInterval(syncBrowserLanguage, 1000);
 
     return () => {
       window.removeEventListener('languagechange', syncBrowserLanguage);
       window.removeEventListener('focus', syncBrowserLanguage);
       window.removeEventListener('pageshow', syncBrowserLanguage);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.clearInterval(languagePoll);
     };
   }, []);
 
@@ -944,7 +954,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const nodes: Text[] = [];
       let node: Node | null = walker.nextNode();
       while (node) {
-        if (node.parentElement && !['SCRIPT', 'STYLE', 'CODE'].includes(node.parentElement.tagName)) {
+        if (node.parentElement && !['SCRIPT', 'STYLE', 'CODE'].includes(node.parentElement.tagName)
+          && !node.parentElement.closest('[data-no-translate]')) {
           nodes.push(node as Text);
         }
         node = walker.nextNode();
@@ -961,6 +972,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         if (translated !== current) textNode.nodeValue = translated;
       });
       document.querySelectorAll<HTMLElement>('[aria-label],[title],[placeholder],[alt]').forEach((element) => {
+        if (element.closest('[data-no-translate]')) return;
         const sourceAttributes = originalAttributes.get(element) ?? new Map<string, string>();
         const renderedAttributes = lastRenderedAttributes.get(element) ?? new Map<string, string>();
         ['aria-label', 'title', 'placeholder', 'alt'].forEach((attribute) => {
@@ -980,9 +992,20 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       });
     };
     applyLanguage();
-    const observer = new MutationObserver(applyLanguage);
+    // تُجمع التحديثات المتتالية في تمريرة واحدة لكل إطار.
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        applyLanguage();
+      });
+    });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder', 'alt'] });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
   }, [language, value.dir]);
 
   return createElement(LanguageContext.Provider, { value }, children);
