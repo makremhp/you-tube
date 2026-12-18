@@ -812,7 +812,7 @@ function WatchPanel({
               </div>
             </div>
             <div className="mt-5 flex items-start justify-between gap-4">
-              <div><h2 className="text-lg font-bold leading-7 text-[#12234b]">{video.title}</h2><p className="mt-1 text-xs text-slate-400">{video.creator}</p></div>
+              <div><h2 data-no-translate className="text-lg font-bold leading-7 text-[#12234b]">{video.title}</h2><p data-no-translate className="mt-1 text-xs text-slate-400">{video.creator}</p></div>
               <span className="shrink-0 rounded-lg bg-[#eafbf8] px-2.5 py-2 text-sm font-bold text-[#159b89]">+ {video.reward}</span>
             </div>
             <div className="mt-5">
