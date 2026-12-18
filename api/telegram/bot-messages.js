@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sql, ensureSchema } from "../../server/db.js";
 import { telegramRequest } from "../../server/auth.js";
+import { enqueueJob } from "../../server/notificationJobs.js";
 
 const MAX_CAPTION_LENGTH = 1024;
 const IMAGE_DIRECTORY = join(process.cwd(), "api", "telegram", "images");
@@ -951,7 +952,12 @@ export async function sendNotification(type, recipientId, values = {}, options =
         result.ok ? null : String(result.description ?? "Telegram delivery failed").slice(0, 300),
       ],
     );
-    return result.ok ? { ok: true } : { ok: false, reason: result.description ?? "telegram_error" };
+    if (result.ok) return { ok: true };
+    return {
+      ok: false,
+      reason: result.description ?? "telegram_error",
+      retryAfter: result.errorCode === 429 ? Math.max(1, result.retryAfter || 1) : 0,
+    };
   } catch {
     // Notification delivery must never roll back or fail the underlying financial/task event.
     return { ok: false, reason: "notification_delivery_failed" };
@@ -1052,38 +1058,16 @@ export async function notifyTaskAdvertiser(campaignId, taskUserId, eventId) {
   }
 }
 
+// لا يُرسل داخل الطلب: يُسجّل مهمة يعالجها /api/notifications/process.
 export async function notifyTaskAvailable(campaignId, activationId = "initial") {
   if (!sql) return;
   try {
-    const rows = await sql.query(
-      `SELECT id::text AS id, title, platform, COALESCE(description, '') AS description,
-              COALESCE(reward, 0)::float8 AS reward
-       FROM vr_campaigns
-       WHERE id = $1 AND status = 'نشط'
-         AND (platform <> 'youtube' OR requested_views IS NULL OR views < requested_views)
-         AND (platform = 'youtube' OR completed_count < COALESCE(target_count, 0))`,
-      [campaignId],
-    );
-    const task = rows[0];
-    if (!task) return;
-    const users = await sql.query(`SELECT id::text AS id FROM vr_users WHERE status <> 'محظور' ORDER BY id`);
-    const platform = task.platform === "youtube" ? "YouTube" : task.platform === "tiktok" ? "TikTok" : "Telegram";
-    const reward = Number(task.reward).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
-    for (let offset = 0; offset < users.length; offset += 15) {
-      const batch = users.slice(offset, offset + 15);
-      await Promise.all(batch.map((user) => sendNotification("task_available", user.id, {
-        taskTitle: task.title,
-        platform,
-        description: task.description,
-        reward,
-        deepLinkPayload: `task_${task.platform}_${task.id}`,
-      }, { eventId: `campaign_${task.id}_${activationId}` })));
-      if (offset + batch.length < users.length) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-      }
-    }
-  } catch {
-    // Campaign publication is not rolled back if a Telegram message cannot be delivered.
+    await enqueueJob("task_available", `task:${campaignId}:${activationId}`, {
+      campaignId: String(campaignId), activationId,
+    });
+  } catch (error) {
+    // Campaign publication is not rolled back if the notification cannot be queued.
+    console.error("Notification enqueue failed:", error instanceof Error ? error.message : "unknown");
   }
 }
 
