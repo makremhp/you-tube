@@ -167,7 +167,7 @@ export function CampaignsPage({
                     <span className={`text-[10px] font-bold ${video.status === 'نشط' ? 'text-[#159b89]' : 'text-[#cc841c]'}`}>{video.status}</span>
                     <span className="text-[10px] text-slate-300">· {video.created}</span>
                   </div>
-                  <h3 className="mt-1 truncate text-sm font-bold text-slate-800">{video.title}</h3>
+                  <h3 data-no-translate className="mt-1 truncate text-sm font-bold text-slate-800">{video.title}</h3>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
                     <span className="flex items-center gap-1"><Eye className="h-3 w-3" /> {video.views}{video.requestedViews ? ` / ${formatCount(video.requestedViews)}` : ''} مشاهدة</span>
                     <span className="flex items-center gap-1"><Clock3 className="h-3 w-3" /> {formatDuration(video.duration)}</span>
@@ -194,7 +194,7 @@ export function CampaignsPage({
                     <span className={`text-[10px] font-bold ${campaign.status === 'نشط' ? 'text-[#159b89]' : 'text-[#cc841c]'}`}>{campaign.status}</span>
                     <span className="text-[10px] text-slate-300">· {campaign.created}</span>
                   </div>
-                  <h3 className="mt-1 truncate text-sm font-bold text-slate-800">{campaign.title}</h3>
+                  <h3 data-no-translate className="mt-1 truncate text-sm font-bold text-slate-800">{campaign.title}</h3>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
                     <span>{campaign.platform === 'telegram' ? 'Telegram' : 'TikTok'}</span>
                     <span>الهدف {formatCount(campaign.targetCount)} {campaign.platform === 'telegram' ? 'مشترك' : 'متابع'}</span>
@@ -275,7 +275,7 @@ export function CampaignsPage({
         <div className="fixed inset-0 z-[100] grid place-items-center bg-[#061333]/45 p-4 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
             <h2 className="font-extrabold text-[#12234b]">حذف الإعلان؟</h2>
-            <p className="mt-2 break-words text-sm leading-6 text-slate-500">سيُحذف «{pendingDelete.title}» من قائمتك ولا يمكن التراجع عن ذلك.</p>
+            <p className="mt-2 break-words text-sm leading-6 text-slate-500">سيُحذف «<span data-no-translate>{pendingDelete.title}</span>» من قائمتك ولا يمكن التراجع عن ذلك.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
               <Button type="button" data-testid="button-cancel-list-delete" onClick={() => setPendingDelete(null)} disabled={deleting} variant="secondary" size="lg" className="border-slate-200 font-bold">إلغاء</Button>
               <Button type="button" data-testid="button-confirm-list-delete" onClick={() => { void confirmDelete(); }} disabled={deleting} variant="primary" size="lg" className="bg-rose-600 font-bold hover:bg-rose-700">{deleting ? 'جارٍ الحذف…' : 'حذف الإعلان'}</Button>

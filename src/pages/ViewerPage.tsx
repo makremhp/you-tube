@@ -85,9 +85,9 @@ export function ViewerView({
                 <span className="truncate text-[10px] text-slate-400">فيديو {String(index + 1).padStart(2, '0')}</span>
                 <span className="flex shrink-0 items-center gap-1 rounded-md bg-[#edf3ff] px-2 py-1 text-[10px] font-bold text-[#1557ee]"><Clock3 className="h-3 w-3" /> {formatDuration(video.duration)}</span>
               </div>
-              <h3 className="mt-2 line-clamp-2 text-start text-sm font-bold leading-5 text-[#12234b] md:mt-3 md:leading-6">{video.title}</h3>
+              <h3 data-no-translate className="mt-2 line-clamp-2 text-start text-sm font-bold leading-5 text-[#12234b] md:mt-3 md:leading-6">{video.title}</h3>
               <div className="mt-2 flex min-w-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 md:mt-4 md:pt-3">
-                <span className="min-w-0 truncate text-[10px] text-slate-400 md:text-[11px]">{video.creator}</span>
+                <span data-no-translate className="min-w-0 truncate text-[10px] text-slate-400 md:text-[11px]">{video.creator}</span>
                 <span className="flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#159b89] md:text-sm"><SiYoutube aria-hidden="true" className="h-3.5 w-3.5 text-[#ff0033]" /> + {video.reward}</span>
               </div>
             </div>

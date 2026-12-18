@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { compressImage } from '@/lib/image';
 import {
   AlertCircle, ArrowDownLeft, Check, CheckCircle2, Clock3, Film, Image as ImageIcon, Link2, LoaderCircle, Play, ShieldCheck,
   PlaySquare, Upload,
@@ -103,9 +104,12 @@ export function AddPlatformCampaign({
       event.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setImage(String(reader.result ?? ''));
-    reader.readAsDataURL(file);
+    try {
+      setImage(await compressImage(file, 190 * 1024));
+    } catch {
+      window.alert('تعذر قراءة الصورة. اختر صورة أخرى.');
+    }
+    event.target.value = '';
   };
 
   // يبقى الزر مقفلًا وفي حالة تحميل حتى ينتهي الطلب لمنع النشر المتكرر بالضغط السريع.

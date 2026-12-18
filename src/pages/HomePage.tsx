@@ -609,7 +609,10 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
         removeOwnCampaignLocally(targetId);
         notify('warning', 'الإعلان غير موجود', 'تم حذف هذا الإعلان مسبقًا.');
       } else {
-        notify('warning', 'تعذر حفظ التعديل', 'لم يحفظ الخادم التعديل. حاول مرة أخرى.');
+        const reason = error instanceof ApiError && [400, 409].includes(error.status) && /[\u0600-\u06FF]/.test(error.message)
+          ? error.message
+          : 'لم يحفظ الخادم التعديل. حاول مرة أخرى.';
+        notify('warning', 'تعذر حفظ التعديل', reason);
       }
       return null;
     } finally {
@@ -685,7 +688,7 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
           : `أُضيف إعلان ${platformName} إلى القائمة، ولن يظهر حتى يتم التحقق من صلاحيات البوت على القناة.`,
       );
     } catch (error) {
-      const message = error instanceof ApiError && [402, 409, 429].includes(error.status)
+      const message = error instanceof ApiError && [400, 402, 409, 429].includes(error.status) && /[\u0600-\u06FF]/.test(error.message)
         ? error.message
         : 'لم يحفظ الخادم الإعلان. تحقق من البيانات وحاول مرة أخرى.';
       notify('warning', `تعذر نشر إعلان ${platformName}`, message);

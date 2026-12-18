@@ -45,7 +45,7 @@ export function ExternalWatchPage() {
           {telegramUser && (
             <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-white/[.06] px-3 py-2">
               <UserAvatar user={telegramUser} className="ring-0" />
-              <div className="min-w-0"><div className="truncate text-xs font-bold">{telegramUser.first_name} {telegramUser.last_name ?? ''}</div>{telegramUser.username && <div className="mt-0.5 truncate text-[10px] text-cyan-200" dir="ltr">@{telegramUser.username}</div>}<div className="mt-0.5 text-[10px] text-blue-100/60" dir="ltr">ID: {telegramUser.id}</div></div>
+              <div className="min-w-0"><div data-no-translate className="truncate text-xs font-bold">{telegramUser.first_name} {telegramUser.last_name ?? ''}</div>{telegramUser.username && <div data-no-translate className="mt-0.5 truncate text-[10px] text-cyan-200" dir="ltr">@{telegramUser.username}</div>}<div className="mt-0.5 text-[10px] text-blue-100/60" dir="ltr">ID: {telegramUser.id}</div></div>
             </div>
           )}
         </header>
@@ -70,9 +70,9 @@ export function ExternalWatchPage() {
           )}
           <div className="browser-video-details flex min-w-0 flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
             <div className="min-w-0">
-              <h1 className="text-lg font-bold leading-7">{title}</h1>
+              <h1 data-no-translate className="text-lg font-bold leading-7">{title}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-blue-100/60">
-                <span>{creator}</span>
+                <span data-no-translate>{creator}</span>
                 <span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> {formatDuration(duration)}</span>
                 {reward && <span className="font-bold text-cyan-300">المكافأة المعروضة: {reward}</span>}
               </div>

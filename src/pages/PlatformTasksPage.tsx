@@ -142,7 +142,7 @@ export function PlatformTasksPage({
                       : <ImageIcon aria-hidden="true" className="h-4 w-4 text-slate-400" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-[11px] font-bold leading-4 text-[#12234b]">{task.title}</h2>
+                    <h2 data-no-translate className="truncate text-[11px] font-bold leading-4 text-[#12234b]">{task.title}</h2>
                     <p className={`truncate text-[9px] leading-3 ${verificationState.state === 'member' ? 'text-[#159b89]' : verificationState.state === 'error' || verificationState.state === 'not-member' ? 'text-amber-700' : 'text-slate-400'}`} role={verificationState.state === 'idle' ? undefined : 'status'}>
                       {verificationState.state === 'member' && verificationState.message ? t(verificationState.message) : `${task.targetCount.toLocaleString()} ${t('مشترك')}`}
                     </p>
@@ -174,7 +174,7 @@ export function PlatformTasksPage({
                     : <ImageIcon aria-hidden="true" className="h-4 w-4 text-slate-400" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-[11px] font-bold leading-4 text-[#12234b] sm:text-xs">{task.title}</h2>
+                  <h2 data-no-translate className="truncate text-[11px] font-bold leading-4 text-[#12234b] sm:text-xs">{task.title}</h2>
                   {proof ? (
                     <p className={`truncate text-[9px] font-semibold leading-3 ${proof.status === 'معتمد' ? 'text-[#159b89]' : proof.status === 'مرفوض' ? 'text-rose-600' : 'text-[#2456b8]'}`}>
                       {t(proof.status === 'معتمد' ? 'تم اعتماد الإثبات' : proof.status === 'مرفوض' ? 'تم رفض الإثبات' : 'الإثبات قيد المراجعة')}

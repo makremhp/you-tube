@@ -1,8 +1,10 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, ImageIcon, ImagePlus, LoaderCircle, ShieldCheck, X, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
 import type { PromotionCampaign, TaskProof } from '@/legacy/shared';
+import { apiGet } from '@/lib/api';
+import { compressImage } from '@/lib/image';
 import { formatTaskReward, useTaskRewards } from '@/lib/useTaskRewards';
 
 export function TikTokTaskPage({
@@ -21,6 +23,20 @@ export function TikTokTaskPage({
   const [proofImage, setProofImage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+
+  const [sentImage, setSentImage] = useState('');
+  const proofId = proof ? `PRF-${proof.campaignId}-${proof.userId}` : '';
+
+  // صورة الإثبات تُجلب عند عرضه فقط (القوائم لا تحمل الصور).
+  useEffect(() => {
+    setSentImage('');
+    if (!proofId) return;
+    let active = true;
+    apiGet<{ images: string[] }>(`proofs/${proofId}/images`)
+      .then((data) => { if (active) setSentImage(data.images[0] ?? ''); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [proofId]);
 
   // يُقفل الزر فور الضغط ويبقى في حالة تحميل حتى يرد الخادم، لمنع الضغط المتكرر.
   const submitProof = async () => {
@@ -48,9 +64,9 @@ export function TikTokTaskPage({
       event.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setProofImage(String(reader.result ?? ''));
-    reader.readAsDataURL(file);
+    void compressImage(file, 500 * 1024)
+      .then(setProofImage)
+      .catch(() => window.alert('اختر ملف صورة صالحًا لإثبات المهمة.'));
     event.target.value = '';
   };
 
@@ -81,11 +97,12 @@ export function TikTokTaskPage({
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">TikTok</span>
                 <span className="rounded-full bg-[#eafbf8] px-2.5 py-1 text-[10px] font-bold text-[#159b89]">متابعة</span>
               </div>
-              <h1 className="break-words text-lg font-bold leading-7 text-[#12234b] sm:text-xl">{campaign.title}</h1>
+              <h1 data-no-translate className="break-words text-lg font-bold leading-7 text-[#12234b] sm:text-xl">{campaign.title}</h1>
               <p className="mt-1 text-xs text-slate-500">{campaign.targetCount.toLocaleString()} متابع مستهدف · {formatTaskReward(rewards.tiktokTaskReward)} لكل متابعة</p>
             </div>
           </div>
           <a
+            data-no-translate
             href={campaign.link}
             target="_blank"
             rel="noreferrer"
@@ -99,7 +116,9 @@ export function TikTokTaskPage({
         <div className="border-t border-slate-100 bg-[#fbfcff] p-4 sm:p-6">
           {proof ? (
             <div className={`flex items-center gap-3 rounded-xl border bg-white p-3 sm:p-4 ${proof.status === 'معتمد' ? 'border-emerald-200' : proof.status === 'مرفوض' ? 'border-rose-200' : 'border-blue-100'}`} role="status">
-              <img src={proof.image} alt="إثبات المتابعة" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+              {sentImage
+                ? <img src={sentImage} alt="إثبات المتابعة" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                : <div aria-hidden="true" className="h-14 w-14 shrink-0 rounded-lg bg-slate-100" />}
               <div className="min-w-0">
                 {proof.status === 'معتمد' ? (
                   <>
