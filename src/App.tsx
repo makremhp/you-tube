@@ -12,7 +12,7 @@ import {
 } from '@/legacy/shared';
 import { Router as WouterRouter } from 'wouter';
 import { apiGet } from '@/lib/api';
-import { SiteImage } from '@/lib/siteImages';
+import { SiteImage, SiteImageBox } from '@/lib/siteImages';
 import { ProtectionGate } from '@/components/protection-gate';
 import { SocialAdRotator } from '@/components/social-ad-rotator';
 
@@ -111,9 +111,9 @@ function ProductExperience() {
         <main dir={language === 'ar' ? 'rtl' : 'ltr'} className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#101827] px-5 py-8 text-white">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_10%,rgba(251,191,36,.16),transparent_60%)]" />
           <section className="relative w-full max-w-lg overflow-hidden rounded-[2rem] border border-white/10 bg-slate-900/80 p-7 text-center shadow-[0_28px_90px_rgba(0,0,0,.42)] backdrop-blur sm:p-9">
-            <div className="mx-auto grid h-56 w-56 max-w-full place-items-center rounded-full bg-black/20 p-2">
+            <SiteImageBox slot="maintenance" base={{ width: 224, height: 224 }} className="mx-auto grid h-56 w-56 max-w-full place-items-center rounded-full bg-black/20 p-2">
               <SiteImage slot="maintenance" alt={language === 'ar' ? 'رسم توضيحي لأعمال الصيانة' : 'Maintenance work illustration'} className="h-full w-full object-contain" />
-            </div>
+            </SiteImageBox>
             <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-[11px] font-bold text-amber-200"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-300" />{language === 'ar' ? 'تحديث مؤقت' : 'TEMPORARY UPDATE'}</span>
             <h1 className="mt-4 text-2xl font-extrabold">{language === 'ar' ? 'المنصة تحت الصيانة' : 'We’ll be back shortly'}</h1>
             <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-blue-100/70">{language === 'ar' ? 'نعمل على تحسين الخدمة. بيانات حسابك محفوظة، وستعود المنصة للعمل فور انتهاء التحديث.' : 'We’re improving the service. Your account data is safe, and the platform will return as soon as maintenance is complete.'}</p>
