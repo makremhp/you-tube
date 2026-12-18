@@ -620,7 +620,25 @@ async function prepareSiteImage(file: File): Promise<string> {
 }
 
 function SiteImagesPanel({announce}:{announce:(s:string)=>void}) {
- const versions=useSiteImages();
+ const {images:versions,sizes}=useSiteImages();
+ const [drafts,setDrafts]=useState<Record<string,{width:string;height:string}>>({});
+ useEffect(()=>{setDrafts(Object.fromEntries(SITE_IMAGE_SLOTS.map(item=>[item.slot,{width:sizes[item.slot]?.width?String(sizes[item.slot]?.width):'',height:sizes[item.slot]?.height?String(sizes[item.slot]?.height):''}])))},[sizes]);
+ const setDraft=(slot:SiteImageSlot,key:'width'|'height',value:string)=>setDrafts(d=>({...d,[slot]:{...(d[slot]??{width:'',height:''}),[key]:value}}));
+ const saveSize=async(slot:SiteImageSlot,clear=false)=>{
+  setError('');
+  const draft=drafts[slot]??{width:'',height:''};
+  const parse=(value:string)=>value.trim()===''||clear?null:Number(value);
+  const width=parse(draft.width),height=parse(draft.height);
+  const bad=(v:number|null)=>v!==null&&(!Number.isInteger(v)||v<8||v>1200);
+  if(bad(width)||bad(height)){setError('العرض والارتفاع يجب أن يكونا عددين صحيحين بين 8 و1200 بكسل');return}
+  setBusy(slot);
+  try{
+   await apiPatch('admin/settings/image-size',{slot,width,height});
+   await refreshSiteImages();
+   announce(width===null&&height===null?'تم استرجاع الحجم الافتراضي':'تم حفظ حجم الصورة');
+  }catch(e){setError(failure(e))}
+  finally{setBusy(null)}
+ };
  const [busy,setBusy]=useState<SiteImageSlot|null>(null);
  const [error,setError]=useState('');
  const inputs=useRef<Partial<Record<SiteImageSlot,HTMLInputElement|null>>>({});
@@ -648,7 +666,7 @@ function SiteImagesPanel({announce}:{announce:(s:string)=>void}) {
  return <section className="space-y-4">
   <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
    <h2 className="flex items-center gap-2 font-extrabold"><ImagePlus size={18} className="text-[#1557ee]"/>صور المنصة</h2>
-   <p className="mt-1 text-xs leading-5 text-slate-500">اختر صورة من جهازك لتبديل أي صورة في المنصة. تُحفظ على الخادم وتظهر لجميع المستخدمين فورًا، ويمكنك العودة للصورة الأصلية في أي وقت.</p>
+   <p className="mt-1 text-xs leading-5 text-slate-500">اختر صورة من جهازك لتبديل أي صورة في المنصة، وحدّد عرضها وارتفاعها بالبكسل. كل شيء يُحفظ على الخادم ويظهر لجميع المستخدمين فورًا، ويمكنك العودة للأصل في أي وقت. اترك أحد الحقلين فارغًا ليبقى على حجمه الافتراضي.</p>
   </div>
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
   <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
@@ -665,6 +683,12 @@ function SiteImagesPanel({announce}:{announce:(s:string)=>void}) {
       <input ref={el=>{inputs.current[item.slot]=el}} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e=>void change(item.slot,e.target.files?.[0])}/>
       <button type="button" data-testid={`button-change-image-${item.slot}`} disabled={busy!==null} className={primary} onClick={()=>inputs.current[item.slot]?.click()}><ImagePlus size={14}/>{working?'جارٍ الرفع…':'اختيار صورة'}</button>
       {custom&&<button type="button" data-testid={`button-reset-image-${item.slot}`} disabled={busy!==null} className={soft} onClick={()=>void reset(item.slot)}><RefreshCw size={14}/>استرجاع الأصلية</button>}
+     </div>
+     <div className="flex w-full flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+      <Field label={`العرض (px) · الافتراضي ${item.width}`} type="number" inputMode="numeric" min="8" max="1200" step="1" placeholder={String(item.width)} data-testid={`input-image-width-${item.slot}`} className="!w-32" value={drafts[item.slot]?.width??''} onChange={e=>setDraft(item.slot,'width',e.target.value)}/>
+      <Field label={`الارتفاع (px) · الافتراضي ${item.height}`} type="number" inputMode="numeric" min="8" max="1200" step="1" placeholder={String(item.height)} data-testid={`input-image-height-${item.slot}`} className="!w-32" value={drafts[item.slot]?.height??''} onChange={e=>setDraft(item.slot,'height',e.target.value)}/>
+      <button type="button" data-testid={`button-save-image-size-${item.slot}`} disabled={busy!==null} className={primary} onClick={()=>void saveSize(item.slot)}><Check size={14}/>حفظ الحجم</button>
+      {sizes[item.slot]&&<button type="button" data-testid={`button-reset-image-size-${item.slot}`} disabled={busy!==null} className={soft} onClick={()=>void saveSize(item.slot,true)}>الحجم الافتراضي</button>}
      </div>
     </div>;
    })}

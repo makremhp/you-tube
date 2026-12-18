@@ -6,7 +6,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '@/i18n';
-import { SiteImage } from '@/lib/siteImages';
+import { SiteImage, SiteImageBox } from '@/lib/siteImages';
 import { apiPost, apiGet } from '@/lib/api';
 import {
   buildAdsteraDocument,
@@ -334,13 +334,13 @@ function RewardAdCard({
       className={`relative isolate overflow-hidden rounded-2xl border p-3 text-white shadow-xl transition duration-200 hover:-translate-y-0.5 ${isMonetag?'border-violet-300/35 bg-[radial-gradient(circle_at_94%_0%,rgba(167,139,250,.27),transparent_8rem),linear-gradient(135deg,#31215f_0%,#241943_58%,#17152c_100%)] shadow-violet-950/20':'border-red-400/40 bg-[radial-gradient(circle_at_94%_0%,rgba(248,90,90,.22),transparent_8rem),linear-gradient(135deg,#64221f_0%,#361a20_58%,#1d131e_100%)] shadow-red-950/20'}`}
     >
       <div className="relative z-10 flex items-center gap-3 rounded-xl px-1.5 py-1">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg">
+        <SiteImageBox slot={isMonetag ? 'monetag' : 'adstera'} base={{ width: 44, height: 44 }} className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg">
             <SiteImage
             slot={isMonetag ? 'monetag' : 'adstera'}
             alt={isMonetag ? 'Monetag' : 'Adsterra'}
             className="h-full w-full object-cover"
           />
-        </div>
+        </SiteImageBox>
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {label && <span className={`text-[9px] font-bold uppercase tracking-[.13em] ${isMonetag?'text-violet-200':'text-[#f6c453]'}`}>{label}</span>}
