@@ -455,6 +455,33 @@ const templates = [
       }),
   }),
   template({
+    id: "referral_commission", category: "users", image: "sheet1-r2-c1.jpg",
+    title: { ar: "عمولة الإحالة", en: "Referral commission" },
+    description: { ar: "ملخص يومي واحد بما أُضيف إلى رصيدك من أرباح المدعوين.", en: "One daily summary of what was added to your balance from your referrals' earnings." },
+    sample: { amount: "0.35", count: "4" }, buttonPayload: "referrals",
+    render: (lang, v) => lang === "ar"
+      ? card({
+        icon: "💸", title: "أرباح الإحالة",
+        intro: "أُضيفت إلى رصيدك عمولة من أرباح أصدقائك المدعوين.",
+        fields: [
+          htmlLine("المبلغ المضاف", amountText(v.amount, "USDT"), true),
+          htmlLine("عدد العمليات", v.count),
+          htmlLine("اليوم", formatDate(v.date)),
+        ],
+        footer: "العمولة 20% من ربح المدعو، وتدفعها المنصة ولا تُخصم من رصيده.",
+      })
+      : card({
+        icon: "💸", title: "Referral earnings",
+        intro: "A commission from your invited friends' earnings was added to your balance.",
+        fields: [
+          htmlLine("Amount added", amountText(v.amount, "USDT"), true),
+          htmlLine("Operations", v.count),
+          htmlLine("Day", formatDate(v.date)),
+        ],
+        footer: "The commission is 20% of the invitee's earnings, paid by the platform and not deducted from them.",
+      }),
+  }),
+  template({
     id: "advertiser_telegram_task", category: "advertisers", image: "sheet2-r1-c4.jpg",
     title: { ar: "انضمام مستخدم لمهمة Telegram", en: "User joined a Telegram task" },
     description: { ar: "بعد التحقق الفعلي من عضوية المستخدم وإضافة المكافأة.", en: "After the user's channel membership is verified and the reward is recorded." },
