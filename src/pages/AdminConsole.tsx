@@ -16,7 +16,7 @@ const MAX_SITE_IMAGE_CHARS = 2_400_000;
 const SETTINGS_KEY = 'vidreward.admin.settings.v1';
 const defaultSettings: Record<string, any> = { binanceWithdrawMin: 1, web3WithdrawMin: 1, starsDepositMin: 1, web3DepositMin: 1, taskReward: 0.02, youtubeViewerShare: 30, telegramTaskReward: 0.003, tiktokTaskReward: 0.01, monetagDailyLimit: 500, monetagReward: 0.0001, monetagAdsPerReward: 2, adsteraDailyLimit: 100, adsteraReward: 0.0001, maintenance: false };
 const emptyState: State = { users: [], deposits: [], withdrawals: [], campaigns: [], proofs: [], ads: [], suspicious: [], adminAudit: [], settings: defaultSettings, reports: [] };
-const labels: Record<string, string> = { overview:'نظرة عامة', users:'مستخدمو Telegram', banned:'المستخدمون المحظورون', deposits:'الإيداعات', 'deposit-detail':'تفاصيل المعاملة', withdrawals:'السحوبات', campaigns:'الحملات', proofs:'إثباتات المهام', ads:'مخزون Adstera', 'ad-stats':'إحصائيات الإعلانات', settings:'الإعدادات', maintenance:'الصيانة', images:'صور المنصة', notifications:'الإشعارات', 'notification-preview':'معاينة إشعارات البوت', suspicious:'مستخدمون مشبوهون', audit:'سجل إجراءات الإدارة' };
+const labels: Record<string, string> = { overview:'نظرة عامة', users:'مستخدمو Telegram', banned:'المستخدمون المحظورون', deposits:'الإيداعات', 'deposit-detail':'تفاصيل المعاملة', withdrawals:'السحوبات', campaigns:'الحملات', proofs:'إثباتات المهام', ads:'مخزون Adstera', 'ad-stats':'إحصائيات الإعلانات', settings:'الإعدادات', maintenance:'الصيانة', images:'صور المنصة', notifications:'الإشعارات', 'notification-preview':'معاينة إشعارات البوت', 'notification-images':'صور الإشعارات', suspicious:'مستخدمون مشبوهون', audit:'سجل إجراءات الإدارة' };
 const cx = (...classes: Array<string | undefined>) => classes.filter(Boolean).join(' ');
 const cell = 'px-4 py-1.5 text-right align-middle';
 const btn = 'inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition hover:-translate-y-px disabled:opacity-40';
@@ -463,6 +463,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
     if(page==='maintenance') return <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className={`p-5 sm:p-7 ${data.settings.maintenance?'bg-amber-50':'bg-emerald-50'}`}><span className={`grid h-12 w-12 place-items-center rounded-2xl ${data.settings.maintenance?'bg-amber-100 text-amber-700':'bg-emerald-100 text-emerald-700'}`}><Activity size={22}/></span><h2 className="mt-4 text-xl font-extrabold">{data.settings.maintenance?'الصيانة مفعّلة':'الخدمة تعمل بشكل طبيعي'}</h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">{data.settings.maintenance?'الطلبات الجديدة للمستخدمين متوقفة مؤقتًا. يبقى دخول المشرف متاحًا حتى تنتهي الصيانة.':'فعّل الصيانة لإيقاف واجهات المستخدم مؤقتًا مع الإبقاء على وصول المشرف إلى لوحة الإدارة.'}</p><button className={`${btn} mt-5 min-h-11 ${data.settings.maintenance?'bg-emerald-600 text-white':'bg-amber-500 text-white'}`} onClick={()=>{const enabled=!Boolean(data.settings.maintenance);apiPatch<{maintenance:boolean}>('admin/settings/maintenance',{enabled}).then(result=>{setData(d=>({...d,settings:{...d.settings,maintenance:result.maintenance}}));announce(enabled?'تم تفعيل وضع الصيانة':'تم إنهاء الصيانة')}).catch(()=>announce('تعذر تغيير وضع الصيانة'))}}>{data.settings.maintenance?'إنهاء الصيانة':'بدء الصيانة'}</button></div><div className="p-5 text-xs leading-6 text-slate-500">يُحفظ هذا الخيار على قاعدة البيانات، ويُطبّق من الخادم على طلبات المستخدمين. يستطيع المشرف متابعة الإدارة أثناء الصيانة.</div></section>;
     if(page==='notifications') return <NotificationPanel reports={data.reports} onSend={async r=>{const {image,...reportFields}=r;const result=await apiPost<NotifyResult>('admin/notifications/send',{title:r.title,message:r.message,recipientMode:r.recipientMode,userIds:r.userIds,buttonText:r.buttonText,buttonUrl:r.buttonUrl,image:image??undefined});const report={...reportFields,hasImage:Boolean(image),id:`NTF-${Date.now()}`,createdAt:new Date().toLocaleString('ar'),status:result.queued?`في طابور الإرسال (${result.targeted})`:result.sent>0?`أُرسل ${result.sent} من ${result.targeted}${result.failed?` · تعذّر ${result.failed}`:''}`:`فشل الإرسال (${result.failed})`};setData(d=>({...d,reports:[report,...d.reports].slice(0,50)}));announce(result.queued?`أُضيف الإشعار إلى طابور الإرسال (${result.targeted})`:result.sent>0?`تم إرسال الإشعار إلى ${result.sent} مستخدم${result.failed?` · تعذّر ${result.failed}`:''}`:'فشل الإرسال إلى جميع المستلمين');return result}}/>;
     if(page==='notification-preview') return <NotificationPreviewPanel appLanguage={appLanguage} onBack={()=>onPageChange('notifications')}/>;
+    if(page==='notification-images') return <NotificationImagesPanel announce={announce}/>;
    if(page==='audit') return <div className="space-y-4">{panel(<p className="text-xs leading-5 text-slate-500">آخر 500 تغيير حالة نفّذه مشرف محفوظة على الخادم، مع المسؤول والقسم والسجل والحالة الجديدة.</p>)}{table(['الوقت','المسؤول','القسم','معرّف السجل','الحالة الجديدة'],data.adminAudit.filter(r=>!query||[r.adminId,r.collection,r.recordId,r.newStatus].some(value=>String(value??'').toLowerCase().includes(query.toLowerCase()))).map(r=><tr key={r.id} className="border-b border-slate-50"><td className={cell}>{r.createdAt}</td><td className={cell}>{userBy(Number(r.adminId))?.name || r.adminId}</td><td className={cell}>{({users:'المستخدمون',deposits:'الإيداعات',withdrawals:'السحوبات',campaigns:'الحملات',proofs:'الإثباتات',suspicious:'الإشارات المشبوهة'} as Record<string,string>)[String(r.collection)] || r.collection}</td><td className={cell}>{r.recordId}</td><td className={cell}><Badge>{r.newStatus}</Badge></td></tr>))}</div>;
   return <div className="space-y-4">{panel(<div className="flex gap-3">{search}{statusSelect(['مفتوح','تمت المراجعة'])}</div>)}{table(['الإشارة','المستخدم','نوع الإشارة','الوقت','الحالة','الإجراء'],rowData('suspicious').map(r=><tr key={r.id} className="border-b border-slate-50"><td className={cell}>{r.id}</td><td className={cell}>{userBy(r.userId)?.name} · {r.userId}</td><td className={cell}>{r.attempt}</td><td className={cell}>{r.createdAt}</td><td className={cell}><Badge>{r.status}</Badge></td><td className={cell}>{action('حظر المستخدم',()=>confirm('حظر هذا المستخدم؟',async()=>{const banned=await updateRows('users',r.userId as number,{status:'محظور'});if(banned)await updateRows('suspicious',r.id,{status:'تمت المراجعة'});return banned},'تم حظر المستخدم'),true)}</td></tr>))}</div>;
  };
@@ -693,6 +694,105 @@ function SiteImagesPanel({announce}:{announce:(s:string)=>void}) {
     </div>;
    })}
   </div>
+ </section>;
+}
+
+type NotificationImageItem = { id: string; category: string; title: { ar: string; en: string }; description: { ar: string; en: string }; version: string | null };
+const NOTIFICATION_CATEGORY_LABELS: Record<string, string> = { users: 'للمستخدمين', advertisers: 'للمعلنين', admin: 'للإدارة' };
+const MAX_TEMPLATE_IMAGE_CHARS = 700_000;
+
+// صورة الإشعار تُرفع إلى Telegram مع كل رسالة، لذلك تُصغَّر إلى JPG خفيف.
+async function prepareTemplateImage(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('اختر ملف صورة (JPG أو PNG أو WEBP)');
+  if (file.size > 20 * 1024 * 1024) throw new Error('حجم الصورة كبير جدًا (الحد 20MB)');
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('تعذر قراءة الصورة، جرّب صورة أخرى'));
+      element.src = objectUrl;
+    });
+    const longest = Math.max(image.naturalWidth, image.naturalHeight);
+    if (!longest) throw new Error('تعذر قراءة الصورة، جرّب صورة أخرى');
+    for (const side of [1280, 1024, 800, 640]) {
+      const scale = Math.min(1, side / longest);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('المتصفح لا يدعم معالجة الصور');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.86, 0.72, 0.58]) {
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= MAX_TEMPLATE_IMAGE_CHARS) return dataUrl;
+      }
+    }
+    throw new Error('تعذر تصغير الصورة بما يكفي، اختر صورة أصغر');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function NotificationImagesPanel({announce}:{announce:(s:string)=>void}) {
+ const [items,setItems]=useState<NotificationImageItem[]|null>(null);
+ const [busy,setBusy]=useState<string|null>(null);
+ const [error,setError]=useState('');
+ const inputs=useRef<Record<string,HTMLInputElement|null>>({});
+ const failure=(e:unknown)=>e instanceof ApiError&&e.message&&e.message!=='Request failed'?e.message:e instanceof Error?e.message:'تعذر تنفيذ العملية';
+ const load=async()=>{
+  try{setItems(await apiGet<NotificationImageItem[]>('admin/notifications/images'))}
+  catch(e){setError(failure(e))}
+ };
+ useEffect(()=>{void load()},[]);
+ const change=async(id:string,file:File|undefined)=>{
+  const input=inputs.current[id]; if(!file){return}
+  setError(''); setBusy(id);
+  try{
+   const image=await prepareTemplateImage(file);
+   await apiPatch('admin/notifications/image',{type:id,image});
+   await load();
+   announce('تم تغيير صورة الإشعار');
+  }catch(e){setError(failure(e))}
+  finally{setBusy(null); if(input)input.value=''}
+ };
+ const reset=async(id:string)=>{
+  setError(''); setBusy(id);
+  try{
+   await apiPatch('admin/notifications/image',{type:id,image:null});
+   await load();
+   announce('تم استرجاع الصورة الافتراضية');
+  }catch(e){setError(failure(e))}
+  finally{setBusy(null)}
+ };
+ const base=import.meta.env.BASE_URL;
+ return <section className="space-y-4">
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+   <h2 className="flex items-center gap-2 font-extrabold"><ImagePlus size={18} className="text-[#1557ee]"/>صور الإشعارات</h2>
+   <p className="mt-1 text-xs leading-5 text-slate-500">اختر صورة من جهازك لتبديل صورة أي إشعار يرسله البوت. تُحفظ على الخادم وتُستخدم في الإشعارات القادمة خلال دقيقة تقريبًا، ويمكنك العودة للأصل في أي وقت.</p>
+  </div>
+  {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
+  {!items&&!error&&<p className="text-xs text-slate-500">جارٍ التحميل…</p>}
+  {items&&<div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+   {items.map(item=>{
+    const custom=Boolean(item.version);
+    const working=busy===item.id;
+    return <div key={item.id} data-testid={`row-notification-image-${item.id}`} className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
+     <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200"><img src={`${base}api/notification-image/${item.id}?v=${encodeURIComponent(item.version??'default')}`} alt={item.title.ar} loading="lazy" className="h-full w-full object-cover"/></span>
+     <div className="min-w-0 flex-1 basis-48">
+      <div className="flex flex-wrap items-center gap-2"><b className="text-sm">{item.title.ar}</b><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${custom?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-500'}`}>{custom?'مخصصة':'الافتراضية'}</span><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">{NOTIFICATION_CATEGORY_LABELS[item.category]??item.category}</span></div>
+      <p className="mt-1 text-xs leading-5 text-slate-500">{item.description.ar}</p>
+     </div>
+     <div className="flex gap-2">
+      <input ref={el=>{inputs.current[item.id]=el}} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e=>void change(item.id,e.target.files?.[0])}/>
+      <button type="button" data-testid={`button-change-notification-image-${item.id}`} disabled={busy!==null} className={primary} onClick={()=>inputs.current[item.id]?.click()}><ImagePlus size={14}/>{working?'جارٍ الرفع…':'اختيار صورة'}</button>
+      {custom&&<button type="button" data-testid={`button-reset-notification-image-${item.id}`} disabled={busy!==null} className={soft} onClick={()=>void reset(item.id)}><RefreshCw size={14}/>استرجاع الأصلية</button>}
+     </div>
+    </div>;
+   })}
+  </div>}
  </section>;
 }
 
