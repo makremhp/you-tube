@@ -331,6 +331,21 @@ export function ensureSchema() {
         `INSERT INTO vr_device_links (device_key, kind, user_id, ip_hash, first_seen_at, last_seen_at)
            SELECT device_hash, 'id', user_id, ip_hash, created_at, last_seen_at FROM vr_security_sessions
            ON CONFLICT (device_key, user_id) DO NOTHING`,
+        // صور الإشعارات المخصّصة من لوحة الإدارة (بدونها تُستخدم الصورة الافتراضية من api/telegram/images).
+        `CREATE TABLE IF NOT EXISTS vr_notification_images (
+          template_id TEXT PRIMARY KEY,
+          mime TEXT NOT NULL,
+          data TEXT NOT NULL,
+          version TEXT NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        // فهارس: صفحة الإحالات، العمولات، فحص «الأحدث فقط» ليوتيوب، الطابور، وانتهاء الإيداعات.
+        `CREATE INDEX IF NOT EXISTS vr_users_invited_by_idx ON vr_users (invited_by) WHERE invited_by IS NOT NULL`,
+        `CREATE INDEX IF NOT EXISTS vr_referral_commissions_referrer_idx ON vr_referral_commissions (referrer_id, notified_at)`,
+        `CREATE INDEX IF NOT EXISTS vr_referral_commissions_unnotified_idx ON vr_referral_commissions (referrer_id) WHERE notified_at IS NULL AND revoked_at IS NULL`,
+        `CREATE INDEX IF NOT EXISTS vr_completions_user_started_idx ON vr_completions (user_id, started_at DESC)`,
+        `CREATE INDEX IF NOT EXISTS vr_notification_jobs_pending_idx ON vr_notification_jobs (id) WHERE status = 'pending'`,
+        `CREATE INDEX IF NOT EXISTS vr_deposits_pending_idx ON vr_deposits (created_at) WHERE status = 'قيد المعالجة'`,
       ];
       for (const statement of statements) {
         await sql.query(statement);

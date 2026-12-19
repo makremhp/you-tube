@@ -59,6 +59,7 @@ import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './memb
 import { readPositiveInteger, readText } from './validation.js';
 import { getProofImages } from './proofs.js';
 import { kickNotifications, processNotificationJobs } from './notificationJobs.js';
+import { listNotificationImages, serveNotificationImage, setNotificationImage } from './notificationImages.js';
 import { applyApiSecurity } from './security.js';
 import { assertNoVpn, inspectNetwork } from './network.js';
 import { handleNotificationPreview, sendAdminTestNotification } from '../api/telegram/bot-messages.js';
@@ -122,6 +123,12 @@ export async function dispatch(req, res) {
   }
   if (method === 'GET' && resource === 'site-image' && segments.length === 2) {
     await serveSiteImage(req, res, segments[1]);
+    return;
+  }
+
+  // صورة الإشعار (المخصّصة أو الافتراضية) عامة لتُعرض عبر <img> في لوحة الإدارة دون ترويسات.
+  if (method === 'GET' && resource === 'notification-image' && segments.length === 2) {
+    await serveNotificationImage(req, res, segments[1], query.get('v'));
     return;
   }
 
@@ -218,6 +225,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/state') return adminState(req, res);
     if (key === 'admin/ad-stats') return adminAdStats(req, res);
     if (key === 'admin/notifications/catalog') return handleNotificationPreview(req, res, query);
+    if (key === 'admin/notifications/images') return listNotificationImages(req, res);
     throw new HttpError(404, 'Not found');
   }
 
@@ -263,6 +271,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
     if (key === 'admin/settings/youtube') return setYoutubeSettings(req, res);
     if (key === 'admin/settings/images') return setSiteImage(req, res);
+    if (key === 'admin/notifications/image') return setNotificationImage(req, res);
     if (key === 'admin/settings/image-size') return setSiteImageSize(req, res);
     if (resource === 'campaigns' && segments.length === 2) {
       const id = readPositiveInteger(segments[1], Number.MAX_SAFE_INTEGER);

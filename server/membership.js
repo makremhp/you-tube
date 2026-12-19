@@ -4,6 +4,7 @@ import { HttpError, ok } from './errors.js';
 import { channelMembershipState, publicChannelHandle, requireUser } from './auth.js';
 import { TELEGRAM_RETENTION_DAYS } from './config.js';
 import { getTaskRewardSettings } from './settings.js';
+import { expireStaleDeposits } from './wallet.js';
 
 async function reverseLostMembershipRewards(userId, memberships) {
   const { telegramTaskReward } = await getTaskRewardSettings();
@@ -127,6 +128,13 @@ export async function sweepTelegramMemberships(req, res) {
   const supplied = Buffer.from(header);
   if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     throw new HttpError(401, 'Unauthorized');
+  }
+
+  // تنظيف يومي للإيداعات المعلّقة؛ فشله لا يوقف فحص العضويات.
+  try {
+    await expireStaleDeposits();
+  } catch (error) {
+    console.error('Deposit expiry failed:', error instanceof Error ? error.message : 'unknown');
   }
 
   const startedAt = Date.now();

@@ -11,6 +11,22 @@ import { sendNotification } from '../api/telegram/bot-messages.js';
 import { referralCommissionCtes } from './referrals.js';
 
 const MAX_PENDING_DEPOSITS = 20;
+// الفاتورة في الواجهة تنتهي بعد 15 دقيقة؛ نمهل المشرف 24 ساعة لمراجعة من دفع متأخرًا ثم نلغي المعلّق.
+// الاعتماد اليدوي بعد الإلغاء يبقى ممكنًا (يشترط credited = FALSE فقط).
+const DEPOSIT_EXPIRY_HOURS = 24;
+
+export async function expireStaleDeposits(userId = null) {
+  const rows = await sql.query(
+    `UPDATE vr_deposits
+     SET status = 'تم الإلغاء', credited = FALSE, reason = COALESCE(reason, 'انتهت مهلة الإيداع')
+     WHERE status = 'قيد المعالجة'
+       AND created_at < now() - make_interval(hours => $1::int)
+       AND ($2::bigint IS NULL OR user_id = $2::bigint)
+     RETURNING id`,
+    [DEPOSIT_EXPIRY_HOURS, userId],
+  );
+  return rows.length;
+}
 
 async function nextMemoTag(userId) {
   const rows = await sql.query(`SELECT nextval('vr_memo_seq')::text AS sequence`);
@@ -195,6 +211,8 @@ export async function createDeposit(req, res) {
     if (!destination) throw new HttpError(503, 'Service unavailable');
     memoTag = await nextMemoTag(user.id);
   }
+  // المعلّق القديم لا يُحسب ضمن السقف.
+  await expireStaleDeposits(user.id);
   // سقف للطلبات المعلّقة يمنع إغراق لوحة الإدارة بإيداعات وهمية.
   const rows = await sql.query(
     `INSERT INTO vr_deposits (id, user_id, amount, method, destination, memo_tag)
