@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { getNotificationImageOverride } from "../../server/notificationImages.js";
 import { join } from "node:path";
 import { sql, ensureSchema } from "../../server/db.js";
 import { telegramRequest } from "../../server/auth.js";
@@ -856,7 +857,12 @@ function renderTemplate(type, language, values = {}, botUsername = null) {
   };
 }
 
-async function imageData(file) {
+// type اختياري: إن وُجدت صورة مخصّصة من لوحة الإدارة لهذا الإشعار تُستخدم بدل الافتراضية.
+async function imageData(file, type) {
+  const custom = type ? await getNotificationImageOverride(type) : null;
+  if (custom) {
+    return { bytes: custom.bytes, filename: `${type}.${custom.mime === "image/png" ? "png" : "jpg"}`, mime: custom.mime };
+  }
   if (!file) return null;
   try {
     const bytes = await readFile(join(IMAGE_DIRECTORY, file));
@@ -864,6 +870,11 @@ async function imageData(file) {
   } catch {
     return null;
   }
+}
+
+export async function defaultNotificationImage(type) {
+  const item = templateById.get(type);
+  return item ? imageData(item.image) : null;
 }
 
 export function notificationTypes() {
@@ -877,7 +888,7 @@ export async function previewNotification(type, language = "ar") {
   if (!item) return null;
   const rendered = renderTemplate(type, language, sampleValues(item, language), await resolveBotUsername());
   if (!rendered) return null;
-  const image = await imageData(rendered.imageFile);
+  const image = await imageData(rendered.imageFile, rendered.type);
   return {
     ...rendered,
     imageAvailable: Boolean(image),
@@ -902,7 +913,7 @@ async function telegramSend(method, payload, options) {
 }
 
 async function deliver(chatId, rendered) {
-  const image = await imageData(rendered.imageFile);
+  const image = await imageData(rendered.imageFile, rendered.type);
   if (image) {
     const form = new FormData();
     form.append("chat_id", String(chatId));
