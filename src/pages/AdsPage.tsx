@@ -108,11 +108,12 @@ function AdsterraBannerSlot({
       return;
     }
 
-    // All task cards load and refresh at the same moment, with no stagger.
+    // Stagger the requests so ten units are not fetched at the same instant.
+    // A refresh uses a shorter stagger and keeps the old banner until it is replaced.
     const timer = window.setTimeout(() => {
       root.replaceChildren();
       appendAdsteraBanner(root, ad);
-    }, 0); // بلا أي تأخير: كل كروت المهمة تُحمَّل وتتحدّث في نفس اللحظة.
+    }, index * (refreshKey === 0 ? 600 : 100));
     return () => window.clearTimeout(timer);
   }, [active, ad, index, refreshKey]);
 
