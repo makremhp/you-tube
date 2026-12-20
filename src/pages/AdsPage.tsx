@@ -15,6 +15,7 @@ import {
   type AdsteraAd,
 } from '@/lib/adsteraAds';
 import { setRewardAdBusy } from '@/components/social-ad-rotator';
+import { setBrowseTaskActive } from '@/components/page-banner-ad';
 
 type DailyProgress = {
   day: string;
@@ -107,12 +108,11 @@ function AdsterraBannerSlot({
       return;
     }
 
-    // Stagger the requests so ten units are not fetched at the same instant.
-    // A refresh uses a shorter stagger and keeps the old banner until it is replaced.
+    // All task cards load and refresh at the same moment, with no stagger.
     const timer = window.setTimeout(() => {
       root.replaceChildren();
       appendAdsteraBanner(root, ad);
-    }, index * (refreshKey === 0 ? 600 : 100));
+    }, 0); // بلا أي تأخير: كل كروت المهمة تُحمَّل وتتحدّث في نفس اللحظة.
     return () => window.clearTimeout(timer);
   }, [active, ad, index, refreshKey]);
 
@@ -151,6 +151,12 @@ function AdsterraExperience({
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
   const active = remaining > 0;
   const sessionIdRef = useRef('');
+
+  // بانرات الصفحات تتوقف طوال مهمة التصفح، وأكوادها تظهر كلها في كروت المهمة.
+  useEffect(() => {
+    setBrowseTaskActive(true);
+    return () => setBrowseTaskActive(false);
+  }, []);
 
   // الجلسة تُنشأ على الخادم عند فتح الصفحة؛ إغلاقها وإعادة فتحها تبدأ جلسة جديدة بعدّاد من الصفر.
   useEffect(() => {
