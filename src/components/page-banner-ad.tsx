@@ -17,6 +17,16 @@ const MIDDLE_MIN_PAGE_RATIO = 1.8; // ارتفاع الصفحة ÷ ارتفاع 
 const BANNER_WIDTH = 320;
 const BANNER_HEIGHT = 50;
 
+// أثناء مهمة التصفح تتوقف بانرات الصفحات وتختفي، لتظهر الأكواد كلها في كروت المهمة.
+const BROWSE_TASK_EVENT = 'vidreward:browse-task-active';
+let browseTaskActive = false;
+
+export function setBrowseTaskActive(active: boolean) {
+  if (browseTaskActive === active) return;
+  browseTaskActive = active;
+  window.dispatchEvent(new Event(BROWSE_TASK_EVENT));
+}
+
 // لكل بانر على الصفحة رقم؛ نسجّل الكود المعروض حتى لا يتكرر نفس الكود في بانرين معًا.
 const inUse = new Map<string, string>();
 
@@ -47,6 +57,14 @@ export function PageBannerAd({
   const wrapRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const [roomy, setRoomy] = useState(false);
+  const [paused, setPaused] = useState(() => browseTaskActive);
+
+  useEffect(() => {
+    const sync = () => setPaused(browseTaskActive);
+    sync();
+    window.addEventListener(BROWSE_TASK_EVENT, sync);
+    return () => window.removeEventListener(BROWSE_TASK_EVENT, sync);
+  }, []);
 
   // هل توجد مساحة كافية لهذا البانر؟ (عرض الحاوية، وطول الصفحة للبانر الأوسط)
   useEffect(() => {
@@ -72,7 +90,7 @@ export function PageBannerAd({
   // عرض الكود وتبديله كل 30 ثانية.
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !roomy || !hasCodes) return;
+    if (!host || !roomy || !hasCodes || paused) return;
 
     let inView = false;
     let elapsed = 0;
@@ -117,13 +135,13 @@ export function PageBannerAd({
       inUse.delete(slotId);
       host.replaceChildren();
     };
-  }, [roomy, hasCodes, slotId]);
+  }, [roomy, hasCodes, paused, slotId]);
 
   return (
     <div
       ref={wrapRef}
       data-testid={`page-banner-${position}`}
-      className={`${roomy && hasCodes ? 'flex' : 'hidden'} mx-auto my-5 w-full flex-col items-center gap-1 ${className}`}
+      className={`${roomy && hasCodes && !paused ? 'flex' : 'hidden'} mx-auto my-5 w-full flex-col items-center gap-1 ${className}`}
     >
       <span className="text-[9px] font-bold tracking-wide text-slate-400">{isArabic ? 'إعلان' : 'Ad'}</span>
       <div
