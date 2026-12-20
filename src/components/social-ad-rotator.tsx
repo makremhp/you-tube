@@ -27,6 +27,10 @@ const KEEP = [
 const BUSY_EVENT = 'vidreward:reward-ad-busy';
 let rewardAdBusy = false;
 
+export function isRewardAdBusy() {
+  return rewardAdBusy;
+}
+
 export function setRewardAdBusy(busy: boolean) {
   if (rewardAdBusy === busy) return;
   rewardAdBusy = busy;
