@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import {
   CompactInvoiceValue, formatHistoryDate,
   formatRemaining, invoiceLifetime, methodLabel, PaymentMethodBadge, StatusBadge,
@@ -180,6 +181,7 @@ export function DepositPage({
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{t('أنشئ فاتورة، أرسل المبلغ، وسنتحقق من العملية تلقائيًا دون الحاجة إلى تأكيد يدوي.')}</p>
       </div>
 
+      <PageBannerAd position="top" />
       {!invoice ? (
         <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
           <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-[var(--shadow-soft)] md:p-8">
@@ -265,6 +267,7 @@ export function DepositPage({
           {invoiceStatus !== 'pending' && <div className="mt-7 flex justify-end border-t border-slate-100 pt-6"><Button type="button" onClick={() => setInvoice(null)} variant="primary" size="default" className="flex items-center justify-center gap-2 text-xs font-bold"><RefreshCw className="h-4 w-4" /> إنشاء فاتورة جديدة</Button></div>}
         </section>
       )}
+      <PageBannerAd position="bottom" />
     </main>
   );
 }

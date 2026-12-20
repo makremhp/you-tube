@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { ApiError, apiGet, apiPost } from '@/lib/api';
 import type { TelegramUser } from '@/legacy/shared';
 
@@ -220,6 +221,7 @@ export function PublishingSystemPage({
         </div>
       </section>
 
+      <PageBannerAd position="top" />
       <section className="mt-5 grid gap-4 md:grid-cols-[.85fr_1.15fr]">
         <div className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-[0_4px_14px_rgba(18,32,77,.05)] md:p-6">
           <div className="flex items-center justify-between">
@@ -270,6 +272,7 @@ export function PublishingSystemPage({
          </div>
        </section>
 
+       <PageBannerAd position="middle" />
        <section className="mt-5">
         <div className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-[0_4px_14px_rgba(18,32,77,.05)] md:p-6">
            <div className="flex items-center justify-between gap-3"><div><h2 className="font-display text-lg font-bold text-[#12234b]">منشور ترويجي جاهز</h2><p className="mt-1 text-[11px] text-slate-400">نص بسيط وطبيعي للمشاركة مع رابطك المباشر</p></div><Clipboard className="h-5 w-5 text-[#1557ee]" /></div>
@@ -349,6 +352,7 @@ export function PublishingSystemPage({
           </div>
         )}
       </section>
+      <PageBannerAd position="bottom" />
     </main>
   );
 }

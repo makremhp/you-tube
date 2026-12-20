@@ -7,6 +7,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { formatTaskReward, useTaskRewards } from '@/lib/useTaskRewards';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 import { usePackagePricing } from '@/legacy/pricing';
 import { apiGet, ApiError, type YoutubeCampaignSettings } from '@/lib/api';
@@ -148,6 +149,7 @@ export function AddPlatformCampaign({
         </div>
       </div>
 
+      <PageBannerAd position="top" />
       <div className="grid gap-5 xl:grid-cols-[1fr_400px]">
         <section className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-[var(--shadow-soft)] md:p-7">
           <div className="mb-7">
@@ -219,6 +221,7 @@ export function AddPlatformCampaign({
           </div>
         </section>
       </div>
+      <PageBannerAd position="bottom" />
     </main>
   );
 }
@@ -346,6 +349,7 @@ export function AddVideo({
     <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <PlatformSelector selected={selectedPlatform} onSelect={setSelectedPlatform} />
       <div className="mb-7 flex items-center gap-3"><Button type="button" data-testid="button-back-add" onClick={onBack} variant="icon" size="icon" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:border-blue-200 hover:text-[#1557ee]" aria-label={t('العودة')}><ArrowDownLeft className="h-4 w-4" /></Button><div><div className="flex items-center gap-1.5 text-xs font-semibold text-[#1557ee]"><SiYoutube aria-hidden="true" className="h-3.5 w-3.5 text-[#FF0000]" />{t('نشر إعلان / إعلان جديد')}</div><h1 className="mt-1 font-display text-2xl font-bold text-[#12234b]">{t('انشر إعلانك')}</h1></div></div>
+      <PageBannerAd position="top" />
       <div className="grid gap-5 xl:grid-cols-[1fr_400px]">
         <section className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-[var(--shadow-soft)] md:p-7">
           <div className="mb-7"><h2 className="font-display text-lg font-bold text-[#12234b]">{t('تفاصيل الفيديو')}</h2><p className="mt-1 text-xs text-slate-400">{t('أخبر المشاهدين لماذا يستحق هذا الفيديو وقتهم.')}</p></div>
@@ -394,6 +398,7 @@ export function AddVideo({
           <div className="mt-5 rounded-xl border border-dashed border-slate-200 p-4 text-[11px] leading-6 text-slate-400"><div className="mb-1 flex items-center gap-2 font-bold text-slate-600"><PlaySquare className="h-4 w-4 text-[#f04444]" /> روابط مدعومة</div>يمكنك استخدام روابط YouTube أو أي رابط فيديو مباشر قابل للتشغيل.</div>
         </section>
       </div>
+      <PageBannerAd position="bottom" />
     </main>
   );
 }

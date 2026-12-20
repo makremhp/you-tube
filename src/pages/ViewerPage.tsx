@@ -1,6 +1,7 @@
 import { Clock3, DollarSign, Film, PlaySquare, ShieldCheck, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { SiYoutube } from 'react-icons/si';
 import {
   formatDuration, formatUsd, VideoArtwork,
@@ -50,6 +51,7 @@ export function ViewerView({
           <strong className="shrink-0 text-[13px] font-bold tabular-nums text-[#159b89]" aria-label={`${formatUsd(totalVideoRewards)} ربح`}>{formatUsd(totalVideoRewards)}</strong>
         </div>
       </section>
+      <PageBannerAd position="top" />
       <>
       <section className="animate-rise relative overflow-hidden rounded-[26px] bg-[#0e2452] px-6 py-8 text-white md:px-10 md:py-10">
         <div className="grid-dots absolute inset-0 opacity-20" />
@@ -65,6 +67,7 @@ export function ViewerView({
         </div>
         <div className="absolute bottom-8 left-8 hidden h-32 w-32 rounded-full border border-cyan-200/15 md:block"><div className="m-6 h-20 w-20 rounded-full border border-cyan-200/15" /></div>
       </section>
+      <PageBannerAd position="middle" />
       <div className="mt-8 flex items-end justify-between">
           <div><h2 className="font-display text-xl font-bold text-[#12234b]">الفيديوهات المتاحة</h2><p className="mt-1 text-xs text-slate-400">كل مشاهدة مكتملة تضيف إلى رصيدك</p></div>
         <span className="hidden rounded-full bg-[#eafbf8] px-3 py-1.5 text-[10px] font-bold text-[#159b89] sm:block">{activeVideos.length} فيديو متاح الآن</span>
@@ -94,6 +97,7 @@ export function ViewerView({
           </Button>
         ))}
       </div>}
+      <PageBannerAd position="bottom" />
       </>
     </main>
   );

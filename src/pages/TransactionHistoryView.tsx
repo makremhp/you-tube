@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import {
   CompactHistoryRow,
   type DepositRecord,
@@ -143,6 +144,7 @@ export function TransactionHistoryView({
         </div>
       </section>
 
+      <PageBannerAd position="top" />
       <section aria-label={t('ملخص السجل')} className="mb-6 grid gap-3 sm:grid-cols-3">
         {stats.map(({ label, value, helper, icon: Icon, iconTone }) => (
           <article
@@ -162,6 +164,7 @@ export function TransactionHistoryView({
         ))}
       </section>
 
+      <PageBannerAd position="middle" />
       <section className="overflow-hidden rounded-[22px] border border-slate-200/90 bg-white shadow-[var(--shadow-soft)]">
         <div className="border-b border-slate-100 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -265,6 +268,7 @@ export function TransactionHistoryView({
         )}
       </section>
 
+      <PageBannerAd position="bottom" />
       <p className="mt-4 px-1 text-[9px] leading-5 text-slate-400">
         {t('قد يستغرق تحديث حالة التحويل بضع دقائق بعد تأكيد الشبكة.')}
       </p>

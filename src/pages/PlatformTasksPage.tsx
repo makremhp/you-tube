@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, ExternalLink, ImageIcon, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import type { PromotionCampaign, PromotionPlatform, TaskProof } from '@/legacy/shared';
 import { SiTelegram, SiTiktok } from 'react-icons/si';
 import { formatTaskReward, useTaskRewards } from '@/lib/useTaskRewards';
@@ -125,6 +126,7 @@ export function PlatformTasksPage({
           <p className="mt-1 text-xs leading-5 text-slate-500">{t(isTelegram ? 'انضم إلى القناة، ثم تحقّق تلقائيًا من اشتراكك.' : 'تابع الحساب وارفع لقطة شاشة واضحة لإثبات المتابعة.')}</p>
         </div>
       </div>
+      <PageBannerAd position="top" />
       {!activeCampaigns.length && <div className="mb-5 flex items-start gap-2 rounded-xl border border-blue-100 bg-[#f4f8ff] px-4 py-3 text-[11px] leading-5 text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#1557ee]" /><span>{t('لا توجد مهام متاحة حاليًا. ستظهر المهام الحقيقية هنا فور إضافتها.')}</span></div>}
       {isTelegram && campaigns.some((campaign) => campaign.platform === 'telegram' && campaign.status !== 'نشط') && <div className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900"><Clock3 className="mt-0.5 h-4 w-4 shrink-0" /><span>{t('هناك حملة تنتظر تأكيد صلاحيات البوت قبل ظهورها للمهام.')}</span></div>}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -218,6 +220,7 @@ export function PlatformTasksPage({
           );
         })}
       </div>
+      <PageBannerAd position="bottom" />
     </main>
   );
 }

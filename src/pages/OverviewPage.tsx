@@ -1,6 +1,7 @@
 import { BarChart3, DollarSign, Plus, Sparkles, TrendingUp, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 import {
   getGreetingName, StatCard,
@@ -46,6 +47,7 @@ export function CreatorOverview({
         </Button>
       </section>
 
+      <PageBannerAd position="top" />
       <section className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         <div className="animate-rise"><StatCard icon={SiYoutube} iconClassName="text-[#FF0000]" label={t('إجمالي المشاهدات')} value={videoViews.toLocaleString(isArabic ? 'ar' : 'en-US')} tone="blue" /></div>
         <div className="animate-rise delay-1"><StatCard icon={DollarSign} label={t('إجمالي الإنفاق')} value={`$${youtubeSpend.toFixed(2)}`} tone="cyan" /></div>
@@ -70,6 +72,7 @@ export function CreatorOverview({
         </div>
       </section>
 
+      <PageBannerAd position="middle" />
       <section className="mt-5 rounded-[22px] border border-slate-200 bg-white p-6 shadow-[var(--shadow-soft)]">
         <div className="flex items-center justify-between gap-4"><div className="min-w-0"><h2 className="font-display text-lg font-bold text-[#12234b]">{t('خطواتك التالية')}</h2><p className="mt-1 text-xs text-slate-400">{t('أكمل هذه الخطوات لتحصل على أفضل نتيجة.')}</p></div><Sparkles className="h-5 w-5 shrink-0 text-[#1557ee]" /></div>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
@@ -85,6 +88,7 @@ export function CreatorOverview({
           ))}
         </div>
       </section>
+      <PageBannerAd position="bottom" />
     </main>
   );
 }

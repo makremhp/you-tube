@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { apiGet, apiPost } from '@/lib/api';
 
 type AchievementSnapshot = {
@@ -276,6 +277,7 @@ export function AchievementsPage({
         </div>
       </section>
 
+      <PageBannerAd position="top" />
       {error && <div role="alert" className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900"><span>{error}</span><button type="button" onClick={() => void loadProgress(true)} className="shrink-0 font-bold underline underline-offset-2">{text('إعادة المحاولة', 'Retry')}</button></div>}
 
       <section className="mt-7 sm:mt-9">
@@ -286,6 +288,7 @@ export function AchievementsPage({
         <div className="grid gap-3.5 lg:grid-cols-2">{loading ? <LoadingCards /> : renderCard(dailyTask)}</div>
       </section>
 
+      <PageBannerAd position="middle" />
       <section className="mt-8 sm:mt-10">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div><div className="text-[10px] font-bold tracking-wide text-[#159b89]">{text('تُستلم مرة واحدة', 'ONE-TIME REWARDS')}</div><h2 className="mt-1 text-[18px] font-extrabold tracking-tight text-[#14254b] sm:text-xl">{text('إنجازات دائمة', 'Lifetime achievements')}</h2></div>
@@ -294,6 +297,7 @@ export function AchievementsPage({
         <div className="grid gap-3.5 lg:grid-cols-2">{loading ? <LoadingCards /> : oneTimeTasks.map(renderCard)}</div>
       </section>
       <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-[10px] leading-6 text-slate-500"><BadgeCheck className="mt-1 h-4 w-4 shrink-0 text-[#159b89]" /><p>{text('تُضاف المكافآت إلى رصيدك مرة واحدة بعد التحقق. مكافأة الدعوات اليومية قابلة للاستلام مجددًا في يوم جديد عند استيفاء الشرط.', 'Rewards are credited to your balance once verified. The daily invitation reward can be claimed again on a new day after meeting its goal.')}</p></div>
+      <PageBannerAd position="bottom" />
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { ArrowDownLeft, CheckCircle2, Clock3, DollarSign, ExternalLink, Eye, Lin
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { formatDuration, formatUsd, getEmbedUrl, type PromotionCampaign, type Video } from '@/legacy/shared';
 
 type CampaignDetailsPageProps = {
@@ -101,6 +102,7 @@ export function CampaignDetailsPage({
         </div>
       </div>
 
+      <PageBannerAd position="top" />
       <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
         <section className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[var(--shadow-soft)]">
           <div className="aspect-video bg-[#0e2452]">
@@ -184,6 +186,7 @@ export function CampaignDetailsPage({
         </section>
       </div>
 
+      <PageBannerAd position="bottom" />
       {confirmDelete && <div className="fixed inset-0 z-[100] grid place-items-center bg-[#061333]/45 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"><h2 className="font-extrabold text-[#12234b]">حذف الإعلان؟</h2><p className="mt-2 text-sm leading-6 text-slate-500">سيُحذف الإعلان من قائمتك ولا يمكن التراجع عن ذلك.</p><div className="mt-5 grid grid-cols-2 gap-2"><Button type="button" data-testid="button-cancel-campaign-delete" onClick={() => setConfirmDelete(false)} variant="secondary" size="lg" className="border-slate-200 font-bold">إلغاء</Button><Button type="button" data-testid="button-confirm-campaign-delete" onClick={onDelete} variant="primary" size="lg" className="bg-rose-600 font-bold hover:bg-rose-700">حذف الإعلان</Button></div></section></div>}
     </main>
   );

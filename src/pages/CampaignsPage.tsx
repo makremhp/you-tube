@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PageBannerAd } from '@/components/page-banner-ad';
 import { SiTelegram, SiTiktok, SiYoutube } from 'react-icons/si';
 import {
   formatDuration, getGreetingName, StatCard, VideoArtwork,
@@ -103,6 +104,7 @@ export function CampaignsPage({
         </Button>
       </section>
 
+      <PageBannerAd position="top" />
       <section className="mt-6 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="تصفية الإعلانات حسب المنصة">
         {([
           { value: 'youtube', label: 'YouTube', Icon: SiYoutube },
@@ -255,6 +257,7 @@ export function CampaignsPage({
         </div>
       </section>
 
+      <PageBannerAd position="middle" />
       <section className="mt-5 rounded-[22px] border border-slate-200 bg-white p-5 shadow-[var(--shadow-soft)] md:p-6">
         <div className="flex items-center justify-between">
           <div><h2 className="font-display text-lg font-bold text-[#12234b]">حالة إعلانات {platformLabel}</h2><p className="mt-1 text-xs text-slate-400">الأرقام التالية تخص هذه المنصة فقط.</p></div>
@@ -271,6 +274,7 @@ export function CampaignsPage({
           <p className="mt-3 text-[11px] text-slate-400">{scopedTotal ? `${formatCount(scopedTotal - scopedActiveCount)} إعلان غير نشط على ${platformLabel}.` : `لا توجد إعلانات على ${platformLabel} بعد.`}</p>
         </div>
       </section>
+      <PageBannerAd position="bottom" />
       {pendingDelete && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-[#061333]/45 p-4 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
