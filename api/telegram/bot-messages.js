@@ -469,7 +469,7 @@ const templates = [
           htmlLine("عدد العمليات", v.count),
           htmlLine("الوقت", formatDate(v.date)),
         ],
-        footer: "العمولة 20% من ربح المدعو، وتدفعها المنصة ولا تُخصم من رصيده.",
+        footer: "العمولة من ربح المدعو، وتدفعها المنصة ولا تُخصم من رصيده.",
       })
       : card({
         icon: "💸", title: "Referral earnings",
@@ -479,7 +479,7 @@ const templates = [
           htmlLine("Operations", v.count),
           htmlLine("Time", formatDate(v.date)),
         ],
-        footer: "The commission is 20% of the invitee's earnings, paid by the platform and not deducted from them.",
+        footer: "The commission comes from the invitee's earnings, paid by the platform and not deducted from them.",
       }),
   }),
   template({
