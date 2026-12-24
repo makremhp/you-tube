@@ -127,8 +127,11 @@ export async function getAdProgress(req, res, provider = 'adstera') {
     `SELECT count FROM ${rewardsTable} WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date`,
     [user.id],
   );
-  const { limit, reward } = providerAdConfig(await getAdSettings(), provider);
+  const settings = await getAdSettings();
+  const { limit, reward } = providerAdConfig(settings, provider);
   ok(res, {
+    cardCount: settings.browseCardCount,
+    refreshSeconds: settings.browseRefreshSeconds,
     claimedToday: Number(rows[0]?.count ?? 0),
     dailyLimit: limit,
     reward,

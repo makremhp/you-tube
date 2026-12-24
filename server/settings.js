@@ -17,6 +17,9 @@ export const DEFAULT_AD_SETTINGS = Object.freeze({
   monetagAdsPerReward: MONETAG_ADS_PER_REWARD,
   adsteraDailyLimit: AD_DAILY_LIMIT,
   adsteraReward: AD_REWARD,
+  browseCardCount: 10,
+  browseRefreshSeconds: 5,
+  referralPercent: 20,
 });
 
 export const DEFAULT_TASK_REWARD_SETTINGS = Object.freeze({
@@ -85,6 +88,16 @@ function readReward(value, fallback) {
   return Number.isFinite(number) && number >= 0.000001 && number <= 1000 ? Number(number.toFixed(6)) : fallback;
 }
 
+function readIntRange(value, fallback, min, max) {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= min && number <= max ? number : fallback;
+}
+
+function readPercent(value, fallback) {
+  const number = Number(value);
+  return value !== null && value !== '' && Number.isFinite(number) && number >= 0 && number <= 100 ? Number(number.toFixed(2)) : fallback;
+}
+
 export function normalizeAdSettings(value) {
   const parsed = parseValue(value);
   const source = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
@@ -94,6 +107,9 @@ export function normalizeAdSettings(value) {
     monetagAdsPerReward: readAdsPerReward(source.monetagAdsPerReward, DEFAULT_AD_SETTINGS.monetagAdsPerReward),
     adsteraDailyLimit: readLimit(source.adsteraDailyLimit, DEFAULT_AD_SETTINGS.adsteraDailyLimit),
     adsteraReward: readReward(source.adsteraReward, DEFAULT_AD_SETTINGS.adsteraReward),
+    browseCardCount: readIntRange(source.browseCardCount, DEFAULT_AD_SETTINGS.browseCardCount, 1, 10),
+    browseRefreshSeconds: readIntRange(source.browseRefreshSeconds, DEFAULT_AD_SETTINGS.browseRefreshSeconds, 2, 300),
+    referralPercent: readPercent(source.referralPercent, DEFAULT_AD_SETTINGS.referralPercent),
   };
 }
 

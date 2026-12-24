@@ -257,7 +257,21 @@ export async function setAdSettings(req, res) {
   if (monetagAdsPerReward === null) {
     throw new HttpError(400, `عدد إعلانات Monetag لكل مكافأة يجب أن يكون عددًا صحيحًا من 1 إلى ${MONETAG_ADS_PER_REWARD_MAX}`);
   }
-  const adSettings = normalizeAdSettings({ monetagDailyLimit, monetagReward, monetagAdsPerReward, adsteraDailyLimit, adsteraReward });
+  // الحقول الجديدة: إن لم تُرسل تبقى القيمة المحفوظة كما هي، وإن كانت خارج المدى يُرفض الطلب.
+  const current = await getAdSettings();
+  const browseCardCount = Number(body.browseCardCount ?? current.browseCardCount);
+  const browseRefreshSeconds = Number(body.browseRefreshSeconds ?? current.browseRefreshSeconds);
+  const referralPercent = Number(body.referralPercent ?? current.referralPercent);
+  if (!Number.isInteger(browseCardCount) || browseCardCount < 1 || browseCardCount > 10) {
+    throw new HttpError(400, 'عدد الكروت الإعلانية يجب أن يكون من 1 إلى 10');
+  }
+  if (!Number.isInteger(browseRefreshSeconds) || browseRefreshSeconds < 2 || browseRefreshSeconds > 300) {
+    throw new HttpError(400, 'توقيت التحديث يجب أن يكون من 2 إلى 300 ثانية');
+  }
+  if (!Number.isFinite(referralPercent) || referralPercent < 0 || referralPercent > 100) {
+    throw new HttpError(400, 'نسبة الإحالة يجب أن تكون من 0 إلى 100');
+  }
+  const adSettings = normalizeAdSettings({ monetagDailyLimit, monetagReward, monetagAdsPerReward, adsteraDailyLimit, adsteraReward, browseCardCount, browseRefreshSeconds, referralPercent });
   await sql.query(
     `INSERT INTO vr_platform_settings (key, value, updated_at)
      VALUES ('ads', $1::jsonb, now())
