@@ -812,6 +812,8 @@ const extraExactTranslations: Record<string, string> = {
 };
 
 const extraDynamicTranslations: Array<[RegExp, (match: RegExpExecArray) => string]> = [
+  [/^انشر تجربتك، استخدم رابطك الشخصي، واحصل على مكافأتك اليومية بالإضافة إلى ([\d.]+)% من أرباح المستخدمين الذين دعوتهم\.$/, (match) => 'Share your experience, use your personal link, and earn your daily reward plus ' + match[1] + '% of the rewards earned by users you invited.'],
+  [/^كل مستخدم جديد يسجل عبر رابط الإحالة الخاص بك يمنحك ([\d.]+)% من أرباحه وفق نظام VidReward\. شارك الرابط مع أصدقائك ومجتمعاتك وتابع نتيجتك هنا\.$/, (match) => 'Every new user who registers through your referral link gives you ' + match[1] + '% of their rewards through VidReward. Share the link with friends and communities and track your results here.'],
   [/^تصفح ([A-Za-z][A-Za-z0-9 ]*)$/, (match) => `Browse ${match[1]}`],
   [/^ابقَ في هذه الصفحة حتى انتهاء العداد للحصول على (.+)\.$/, (match) => `Stay on this page until the timer ends to get ${match[1]}.`],
   [/^أُضيفت (.+) إلى رصيدك\.$/, (match) => `${match[1]} was added to your balance.`],
