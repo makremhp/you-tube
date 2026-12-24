@@ -24,7 +24,6 @@ type DailyProgress = {
 };
 
 const ADSTERRA_COUNTDOWN_SECONDS = 30;
-const AD_CODES_REFRESH_MS = 5000;
 
 // القيم الفعلية (الحد اليومي والمكافأة) تأتي من الخادم وتُحدَّث من لوحة الإدارة؛ هذه قيم احتياطية لحين وصول الردّ.
 type AdConfig = {
@@ -32,6 +31,8 @@ type AdConfig = {
   adsteraReward: number;
   monetagLimit: number;
   monetagReward: number;
+  cardCount: number;
+  refreshSeconds: number;
 };
 
 const FALLBACK_AD_CONFIG: AdConfig = {
@@ -39,6 +40,8 @@ const FALLBACK_AD_CONFIG: AdConfig = {
   adsteraReward: 0.0001,
   monetagLimit: 500,
   monetagReward: 0.0001,
+  cardCount: 10,
+  refreshSeconds: 5,
 };
 
 function getLocalDayKey() {
@@ -136,6 +139,7 @@ function AdsterraExperience({
   claiming,
   claimError,
   banners,
+  refreshSeconds,
 }: {
   isArabic: boolean;
   provider: AdProvider;
@@ -144,6 +148,7 @@ function AdsterraExperience({
   claiming: boolean;
   claimError: string;
   banners: AdsteraAd[];
+  refreshSeconds: number;
 }) {
   const [remaining, setRemaining] = useState(ADSTERRA_COUNTDOWN_SECONDS);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -184,12 +189,12 @@ function AdsterraExperience({
   // العدّاد يعمل فقط والصفحة ظاهرة ومعه جلسة خادم؛ الإخفاء أو التبديل لتطبيق آخر يوقفه.
   const counting = active && visible && Boolean(sessionId);
 
-  // تحديث أكواد الإعلانات تلقائيًا كل 5 ثوانٍ، ويتوقف مع توقف العدّاد.
+  // تحديث أكواد الإعلانات تلقائيًا حسب توقيت لوحة الإدارة، ويتوقف مع توقف العدّاد.
   useEffect(() => {
     if (!counting) return;
-    const timer = window.setInterval(() => setRefreshKey((value) => value + 1), AD_CODES_REFRESH_MS);
+    const timer = window.setInterval(() => setRefreshKey((value) => value + 1), refreshSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [counting]);
+  }, [counting, refreshSeconds]);
 
   useEffect(() => {
     if (!counting) return;
@@ -460,7 +465,7 @@ export function AdsPage({
   useEffect(() => {
     if (!userId) return;
     Promise.all([
-      apiGet<{ claimedToday: number; dailyLimit: number; reward: number }>('ads/progress/adstera'),
+      apiGet<{ claimedToday: number; dailyLimit: number; reward: number; cardCount?: number; refreshSeconds?: number }>('ads/progress/adstera'),
       apiGet<{ claimedToday: number; dailyLimit: number; reward: number }>('ads/progress/monetag'),
     ])
       .then(([adstera, monetag]) => {
@@ -469,6 +474,8 @@ export function AdsPage({
           adsteraReward: Number(adstera.reward),
           monetagLimit: Number(monetag.dailyLimit),
           monetagReward: Number(monetag.reward),
+          cardCount: Number(adstera.cardCount) || FALLBACK_AD_CONFIG.cardCount,
+          refreshSeconds: Number(adstera.refreshSeconds) || FALLBACK_AD_CONFIG.refreshSeconds,
         });
         setProgress({
           day: getLocalDayKey(),
@@ -731,7 +738,8 @@ export function AdsPage({
           isArabic={isArabic}
           provider={activeProvider}
           reward={config.adsteraReward}
-          banners={activeBannerAds}
+          banners={activeBannerAds.slice(0, config.cardCount)}
+          refreshSeconds={config.refreshSeconds}
           onClaim={(sessionId) => { void completeAd(activeProvider, sessionId); }}
           claiming={claiming}
           claimError={claimError}

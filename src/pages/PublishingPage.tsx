@@ -66,15 +66,17 @@ export function PublishingSystemPage({
 
   const referralCode = telegramUser?.id ? String(telegramUser.id) : '00000';
   const promotionalLink = `https://t.me/youTubeVieewBot/ads?startapp=ref_${referralCode}`;
+  const [ratePercent, setRatePercent] = useState(20);
   const promotionalPost = isArabic
-    ? `بصراحة تجربة VidReward عجبتني 😄 بدأت أشاهد فيديوهات قصيرة في وقت فراغي، وكل مشاهدة مكتملة تضيف لي مكافأة على رصيدي 💸\n\nوالأجمل أنني أربح 20% من أرباح أي شخص يدخل عن طريق رابط الإحالة الخاص بي. إذا تحب تجربها وتربح من وقتك، ادخل من هنا 👇\n${promotionalLink}`
-    : `Honestly, I have been enjoying VidReward 😄 I started watching short videos in my free time, and every completed view adds a reward to my balance 💸\n\nEven better, I earn 20% of the rewards of anyone who joins through my referral link. If you want to try it and earn from your time, join here 👇\n${promotionalLink}`;
+    ? `بصراحة تجربة VidReward عجبتني 😄 بدأت أشاهد فيديوهات قصيرة في وقت فراغي، وكل مشاهدة مكتملة تضيف لي مكافأة على رصيدي 💸\n\nوالأجمل أنني أربح ${ratePercent}% من أرباح أي شخص يدخل عن طريق رابط الإحالة الخاص بي. إذا تحب تجربها وتربح من وقتك، ادخل من هنا 👇\n${promotionalLink}`
+    : `Honestly, I have been enjoying VidReward 😄 I started watching short videos in my free time, and every completed view adds a reward to my balance 💸\n\nEven better, I earn ${ratePercent}% of the rewards of anyone who joins through my referral link. If you want to try it and earn from your time, join here 👇\n${promotionalLink}`;
   const [invitedUsers, setInvitedUsers] = useState(0);
   const [referralEarningsValue, setReferralEarningsValue] = useState(0);
   useEffect(() => {
-    apiGet<{ invited: number; earnings?: number }>('referrals').then((result) => {
+    apiGet<{ invited: number; earnings?: number; ratePercent?: number }>('referrals').then((result) => {
       setInvitedUsers(Number(result.invited) || 0);
       setReferralEarningsValue(Number(result.earnings) || 0);
+      if (typeof result.ratePercent === 'number') setRatePercent(result.ratePercent);
     }).catch(() => undefined);
   }, []);
 
@@ -208,7 +210,7 @@ export function PublishingSystemPage({
           <div className="max-w-xl">
             <div className="mb-3 flex items-center gap-2 text-xs font-bold text-cyan-300"><Share2 className="h-4 w-4" /> مساحة المشاركة</div>
             <h1 className="font-display text-[27px] font-bold leading-tight tracking-[-.04em] md:text-[36px]">نظام النشر</h1>
-             <p className="mt-3 max-w-md text-sm leading-7 text-blue-100/70">انشر تجربتك، استخدم رابطك الشخصي، واحصل على مكافأتك اليومية بالإضافة إلى 20% من أرباح المستخدمين الذين دعوتهم.</p>
+             <p className="mt-3 max-w-md text-sm leading-7 text-blue-100/70">{`انشر تجربتك، استخدم رابطك الشخصي، واحصل على مكافأتك اليومية بالإضافة إلى ${ratePercent}% من أرباح المستخدمين الذين دعوتهم.`}</p>
           </div>
           <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[.07] px-4 py-3">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-300/15 text-cyan-300"><Share2 className="h-5 w-5" /></span>
@@ -255,10 +257,10 @@ export function PublishingSystemPage({
            <div className="max-w-xl">
              <div className="flex items-center gap-2 text-xs font-bold text-[#159b89]"><Users className="h-4 w-4" /> برنامج الإحالة</div>
              <h2 className="mt-2 font-display text-xl font-bold text-[#12234b]">اربح من كل مستخدم يدخل من رابطك</h2>
-             <p className="mt-2 text-xs leading-6 text-slate-500">كل مستخدم جديد يسجل عبر رابط الإحالة الخاص بك يمنحك 20% من أرباحه وفق نظام VidReward. شارك الرابط مع أصدقائك ومجتمعاتك وتابع نتيجتك هنا.</p>
+             <p className="mt-2 text-xs leading-6 text-slate-500">{`كل مستخدم جديد يسجل عبر رابط الإحالة الخاص بك يمنحك ${ratePercent}% من أرباحه وفق نظام VidReward. شارك الرابط مع أصدقائك ومجتمعاتك وتابع نتيجتك هنا.`}</p>
            </div>
            <div className="grid grid-cols-3 gap-2 lg:min-w-[390px]">
-             <div className="rounded-2xl border border-emerald-100 bg-white p-3 text-center"><div className="text-[10px] text-slate-400">نسبة الإحالة</div><div className="mt-1 text-xl font-bold text-[#159b89]">20%</div></div>
+             <div className="rounded-2xl border border-emerald-100 bg-white p-3 text-center"><div className="text-[10px] text-slate-400">نسبة الإحالة</div><div className="mt-1 text-xl font-bold text-[#159b89]">{`${ratePercent}%`}</div></div>
              <div className="rounded-2xl border border-emerald-100 bg-white p-3 text-center"><div className="text-[10px] text-slate-400">المستخدمون المدعوون</div><div className="mt-1 text-xl font-bold text-[#12234b]">{invitedUsers}</div></div>
              <div className="rounded-2xl border border-emerald-100 bg-white p-3 text-center"><div className="text-[10px] text-slate-400">ربح الإحالات</div><div className="mt-1 text-xl font-bold text-[#159b89]">{referralEarnings}</div></div>
            </div>
