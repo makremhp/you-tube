@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useLanguage } from '@/i18n';
 import { buildAdsteraDocument, useAdsteraAds, type AdsteraAd } from '@/lib/adsteraAds';
 import { isRewardAdBusy } from '@/components/social-ad-rotator';
@@ -29,6 +29,20 @@ function pickAd(codes: AdsteraAd[], slotId: string, currentId: string): AdsteraA
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+// أثناء مهمة التصفح تتوقف بنرات الصفحات حتى لا تتكرر أكوادها مع كروت المهمة.
+let browseTaskActive = false;
+const browseListeners = new Set<() => void>();
+
+export function setBrowseTaskActive(active: boolean) {
+  browseTaskActive = active;
+  browseListeners.forEach((listener) => listener());
+}
+
+function subscribeBrowseTask(listener: () => void) {
+  browseListeners.add(listener);
+  return () => { browseListeners.delete(listener); };
+}
+
 export function PageBannerAd({
   position = 'top',
   className = '',
@@ -41,7 +55,8 @@ export function PageBannerAd({
   const codes = ads.filter((ad) => ad.enabled && ad.format === '320x50' && ad.code.trim().length > 0);
   const codesRef = useRef<AdsteraAd[]>([]);
   codesRef.current = codes;
-  const hasCodes = codes.length > 0;
+  const browsing = useSyncExternalStore(subscribeBrowseTask, () => browseTaskActive, () => false);
+  const hasCodes = codes.length > 0 && !browsing;
 
   const slotId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
