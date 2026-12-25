@@ -9,6 +9,7 @@ import { useLanguage } from '@/i18n';
 import { SiteImage, SiteImageBox } from '@/lib/siteImages';
 import { apiPost, apiGet } from '@/lib/api';
 import {
+  buildAdsteraDocument,
   useAdsteraAds,
   type AdProvider,
   type AdsteraAd,
@@ -23,6 +24,7 @@ type DailyProgress = {
 };
 
 const ADSTERRA_COUNTDOWN_SECONDS = 30;
+
 // القيم الفعلية (الحد اليومي والمكافأة) تأتي من الخادم وتُحدَّث من لوحة الإدارة؛ هذه قيم احتياطية لحين وصول الردّ.
 type AdConfig = {
   adsteraLimit: number;
@@ -73,46 +75,41 @@ function formatReward(amount: number) {
   return `${value.toFixed(precision)} USDT`;
 }
 
-// نفس طريقة صفحة التجربة: إطار بسيط مستقل لكل كود، بدون انتظار تحميل.
+// Same rendering path as the admin preview (srcdoc iframe), which is known to load these codes.
+// Every banner lives in its own iframe, so each keeps its own window.atOptions.
 function appendAdsteraBanner(root: HTMLElement, ad: AdsteraAd) {
   const frame = document.createElement('iframe');
-  frame.title = ad.name;
+  frame.title = `${ad.provider === 'monetag' ? 'Monetag' : 'Adsterra'} ${ad.name}`;
   frame.width = '320';
-  frame.height = '50';
-  frame.scrolling = 'no';
+  frame.height = ad.format === '320x50' ? '50' : '80';
+  frame.referrerPolicy = 'no-referrer-when-downgrade';
+  frame.style.display = 'block';
+  frame.style.maxWidth = '100%';
   frame.style.border = '0';
   frame.dataset.vidrewardAdsteraCode = ad.id;
-  frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;overflow:hidden">${ad.code}</body></html>`;
-  root.replaceChildren(frame);
+  frame.srcdoc = buildAdsteraDocument(ad);
+  root.appendChild(frame);
 }
 
-function AdsterraBannerSlot({
-  ad,
-  active,
-  index,
-  wave,
-}: {
-  ad: AdsteraAd;
-  active: boolean;
-  index: number;
-  wave: number;
-}) {
+// كارت ثابت: يستبدل إطاره بكود الموجة الحالية فورًا.
+function AdsterraBannerSlot({ ad, index }: { ad: AdsteraAd; index: number }) {
   const slotRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const root = slotRef.current;
     if (!root) return;
-    if (active) appendAdsteraBanner(root, ad);
-    else root.replaceChildren();
-  }, [active, ad, wave]);
+    root.replaceChildren();
+    appendAdsteraBanner(root, ad);
+    return () => root.replaceChildren();
+  }, [ad.id, ad.code]);
 
   return (
     <div
       ref={slotRef}
       dir="ltr"
-      data-testid={`adsterra-banner-slot-${ad.id}`}
+      data-testid={`adsterra-banner-slot-${index + 1}`}
       data-adsterra-key={ad.id}
-      className="h-[50px] w-[320px] max-w-full overflow-hidden bg-white/[0.04] shadow-[0_0_0_1px_rgba(148,163,184,.2)]"
+      className="h-[50px] w-[320px] max-w-full shrink-0 overflow-hidden bg-white/[0.04] shadow-[0_0_0_1px_rgba(148,163,184,.2)]"
       aria-label={`Adsterra 320 × 50 banner ${index + 1}`}
     />
   );
@@ -139,19 +136,23 @@ function AdsterraExperience({
   cardCount: number;
   refreshSeconds: number;
 }) {
-  const [remaining, setRemaining] = useState(ADSTERRA_COUNTDOWN_SECONDS);
-  const [wave, setWave] = useState(0);
+  const [totalMs, setTotalMs] = useState(ADSTERRA_COUNTDOWN_SECONDS * 1000);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [synced, setSynced] = useState(false);
+  const [taskBanners] = useState(banners);
   const [sessionId, setSessionId] = useState('');
   const [sessionError, setSessionError] = useState('');
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
+  const remaining = Math.max(0, Math.ceil((totalMs - elapsedMs) / 1000));
   const active = remaining > 0;
+  // رقم الموجة من وقت التصفح الفعلي، حسب التوقيت المحدد في لوحة الإدارة.
+  const wave = Math.floor(Math.min(elapsedMs, totalMs - 1) / (refreshSeconds * 1000));
   const sessionIdRef = useRef('');
 
   // بانرات الصفحات تتوقف طوال مهمة التصفح، وأكوادها تظهر كلها في كروت المهمة.
   useEffect(() => {
     setBrowseTaskActive(true);
-    // صفحة التجربة خالية من أكواد Social، لذلك تتوقف هنا أيضًا حتى لا تغطي الكروت.
-    setRewardAdBusy(true);
+    setRewardAdBusy(true); // يوقف إعلانات Social أثناء المهمة.
     return () => {
       setBrowseTaskActive(false);
       setRewardAdBusy(false);
@@ -166,7 +167,7 @@ function AdsterraExperience({
         if (cancelled) return;
         sessionIdRef.current = session.id;
         setSessionId(session.id);
-        if (session.requiredSeconds > 0) setRemaining(session.requiredSeconds);
+        if (session.requiredSeconds > 0) setTotalMs(session.requiredSeconds * 1000);
       })
       .catch((error: unknown) => {
         if (!cancelled) setSessionError(error instanceof Error ? error.message : 'Could not start the browsing session.');
@@ -183,21 +184,28 @@ function AdsterraExperience({
   // العدّاد يعمل فقط والصفحة ظاهرة ومعه جلسة خادم؛ الإخفاء أو التبديل لتطبيق آخر يوقفه.
   const counting = active && visible && Boolean(sessionId);
 
-  // كل كارت يأخذ كودًا مختلفًا عن باقي الكروت، وفي كل موجة ينتقل إلى الكود التالي.
-  const slots = Math.min(cardCount, banners.length);
-
-  // تحديث كل الكروت معًا بفاصل ثابت، ويتوقف عند مغادرة الصفحة.
-  useEffect(() => {
-    if (!active || !visible) return;
-    const timer = window.setInterval(() => setWave((value) => value + 1), refreshSeconds * 1000);
-    return () => window.clearInterval(timer);
-  }, [active, visible, refreshSeconds]);
-
+  // الوقت يُحسب من ساعة الجهاز الفعلية، فلا يتأخر العدّاد عندما تُثقل الإعلانات الصفحة.
   useEffect(() => {
     if (!counting) return;
-    const timer = window.setTimeout(() => setRemaining((value) => Math.max(value - 1, 0)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [counting, remaining]);
+    let last = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const delta = now - last;
+      last = now;
+      setElapsedMs((value) => value + delta);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [counting]);
+
+  // نبضة أخيرة عند انتهاء العدّ قبل تفعيل زر الاستلام.
+  useEffect(() => {
+    if (active || !sessionId) return;
+    let cancelled = false;
+    void apiPost(`ads/browse/${encodeURIComponent(sessionId)}/beat`, {})
+      .catch(() => undefined)
+      .then(() => { if (!cancelled) setSynced(true); });
+    return () => { cancelled = true; };
+  }, [active, sessionId]);
 
   // نبضة للخادم كل ثانيتين أثناء العدّ: الخادم هو من يحسب الزمن الفعلي ويرفض المكافأة إن لم يكتمل.
   useEffect(() => {
@@ -263,16 +271,14 @@ function AdsterraExperience({
           </p>
         )}
         <div data-testid="container-adsterra-banners" className="mt-6 flex w-full flex-col items-center gap-3">
-          {Array.from({ length: slots }, (_, index) => (
+          {Array.from({ length: Math.min(cardCount, taskBanners.length) }, (_, index) => (
             <AdsterraBannerSlot
               key={index}
-              ad={banners[(index + wave) % banners.length]}
-              active={active}
               index={index}
-              wave={wave}
+              ad={taskBanners[(index + wave) % taskBanners.length]}
             />
           ))}
-          {banners.length === 0 && (
+          {taskBanners.length === 0 && (
             <p className="rounded-lg border border-white/10 px-4 py-3 text-center text-xs text-blue-100/70">
               {isArabic ? 'لا توجد أكواد بانر مفعّلة حاليًا.' : 'No active banner codes.'}
             </p>
@@ -295,7 +301,7 @@ function AdsterraExperience({
               type="button"
               data-testid="button-claim-adstera"
               onClick={() => onClaim(sessionId)}
-              disabled={claiming || !sessionId}
+              disabled={claiming || !sessionId || !synced}
               className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f6c453] text-sm font-bold text-[#17213a] transition hover:bg-[#ffdc7e] disabled:cursor-wait disabled:opacity-60"
             >
               <Gift size={17} />
