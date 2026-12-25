@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
   Clock3,
@@ -9,7 +9,6 @@ import { useLanguage } from '@/i18n';
 import { SiteImage, SiteImageBox } from '@/lib/siteImages';
 import { apiPost, apiGet } from '@/lib/api';
 import {
-  buildAdsteraDocument,
   useAdsteraAds,
   type AdProvider,
   type AdsteraAd,
@@ -24,9 +23,6 @@ type DailyProgress = {
 };
 
 const ADSTERRA_COUNTDOWN_SECONDS = 30;
-// أقصى انتظار لتحميل موجة الإعلانات قبل بدء توقيت ظهورها (حتى لا يعلّق كود بطيء باقي الكروت).
-const WAVE_LOAD_TIMEOUT_MS = 8000;
-
 // القيم الفعلية (الحد اليومي والمكافأة) تأتي من الخادم وتُحدَّث من لوحة الإدارة؛ هذه قيم احتياطية لحين وصول الردّ.
 type AdConfig = {
   adsteraLimit: number;
@@ -77,21 +73,17 @@ function formatReward(amount: number) {
   return `${value.toFixed(precision)} USDT`;
 }
 
-// Same rendering path as the admin preview (srcdoc iframe), which is known to load these codes.
-// Every banner lives in its own iframe, so each keeps its own window.atOptions.
-function appendAdsteraBanner(root: HTMLElement, ad: AdsteraAd, onLoad: () => void) {
+// نفس طريقة صفحة التجربة: إطار بسيط مستقل لكل كود، بدون انتظار تحميل.
+function appendAdsteraBanner(root: HTMLElement, ad: AdsteraAd) {
   const frame = document.createElement('iframe');
-  frame.title = `${ad.provider === 'monetag' ? 'Monetag' : 'Adsterra'} ${ad.name}`;
+  frame.title = ad.name;
   frame.width = '320';
-  frame.height = ad.format === '320x50' ? '50' : '80';
-  frame.referrerPolicy = 'no-referrer-when-downgrade';
-  frame.style.display = 'block';
-  frame.style.maxWidth = '100%';
+  frame.height = '50';
+  frame.scrolling = 'no';
   frame.style.border = '0';
   frame.dataset.vidrewardAdsteraCode = ad.id;
-  frame.onload = onLoad;
-  frame.srcdoc = buildAdsteraDocument(ad);
-  root.appendChild(frame);
+  frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;overflow:hidden">${ad.code}</body></html>`;
+  root.replaceChildren(frame);
 }
 
 function AdsterraBannerSlot({
@@ -99,32 +91,28 @@ function AdsterraBannerSlot({
   active,
   index,
   wave,
-  onLoaded,
 }: {
   ad: AdsteraAd;
   active: boolean;
   index: number;
   wave: number;
-  onLoaded: (wave: number, index: number) => void;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
 
-  // كل الكروت تبدّل كودها في نفس اللحظة مع بداية كل موجة.
   useEffect(() => {
     const root = slotRef.current;
     if (!root) return;
-    root.replaceChildren();
-    if (!active) return;
-    appendAdsteraBanner(root, ad, () => onLoaded(wave, index));
-    return () => root.replaceChildren();
-  }, [active, ad, index, wave, onLoaded]);
+    if (active) appendAdsteraBanner(root, ad);
+    else root.replaceChildren();
+  }, [active, ad, wave]);
 
   return (
     <div
       ref={slotRef}
+      dir="ltr"
       data-testid={`adsterra-banner-slot-${ad.id}`}
       data-adsterra-key={ad.id}
-      className="flex min-h-[50px] w-[320px] max-w-full items-center justify-center overflow-hidden rounded-lg bg-white/[0.04] shadow-[0_0_0_1px_rgba(148,163,184,.2)]"
+      className="h-[50px] w-[320px] max-w-full overflow-hidden bg-white/[0.04] shadow-[0_0_0_1px_rgba(148,163,184,.2)]"
       aria-label={`Adsterra 320 × 50 banner ${index + 1}`}
     />
   );
@@ -153,7 +141,6 @@ function AdsterraExperience({
 }) {
   const [remaining, setRemaining] = useState(ADSTERRA_COUNTDOWN_SECONDS);
   const [wave, setWave] = useState(0);
-  const [readyWave, setReadyWave] = useState(-1);
   const [sessionId, setSessionId] = useState('');
   const [sessionError, setSessionError] = useState('');
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
@@ -163,7 +150,12 @@ function AdsterraExperience({
   // بانرات الصفحات تتوقف طوال مهمة التصفح، وأكوادها تظهر كلها في كروت المهمة.
   useEffect(() => {
     setBrowseTaskActive(true);
-    return () => setBrowseTaskActive(false);
+    // صفحة التجربة خالية من أكواد Social، لذلك تتوقف هنا أيضًا حتى لا تغطي الكروت.
+    setRewardAdBusy(true);
+    return () => {
+      setBrowseTaskActive(false);
+      setRewardAdBusy(false);
+    };
   }, []);
 
   // الجلسة تُنشأ على الخادم عند فتح الصفحة؛ إغلاقها وإعادة فتحها تبدأ جلسة جديدة بعدّاد من الصفر.
@@ -193,28 +185,13 @@ function AdsterraExperience({
 
   // كل كارت يأخذ كودًا مختلفًا عن باقي الكروت، وفي كل موجة ينتقل إلى الكود التالي.
   const slots = Math.min(cardCount, banners.length);
-  const loadedRef = useRef({ wave: 0, slots: new Set<number>() });
-  const slotsRef = useRef(slots);
-  slotsRef.current = slots;
-  const handleLoaded = useCallback((loadedWave: number, index: number) => {
-    if (loadedRef.current.wave !== loadedWave) loadedRef.current = { wave: loadedWave, slots: new Set() };
-    loadedRef.current.slots.add(index);
-    if (loadedRef.current.slots.size >= slotsRef.current) setReadyWave(loadedWave);
-  }, []);
 
-  // مهلة قصوى للتحميل إن تأخر أحد الأكواد.
+  // تحديث كل الكروت معًا بفاصل ثابت، ويتوقف عند مغادرة الصفحة.
   useEffect(() => {
-    if (!counting || readyWave === wave) return;
-    const timer = window.setTimeout(() => setReadyWave(wave), WAVE_LOAD_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [counting, readyWave, wave]);
-
-  // توقيت الظهور يبدأ بعد اكتمال تحميل كل الكروت، ثم تتبدّل كلها معًا.
-  useEffect(() => {
-    if (!counting || readyWave !== wave) return;
-    const timer = window.setTimeout(() => setWave((value) => value + 1), refreshSeconds * 1000);
-    return () => window.clearTimeout(timer);
-  }, [counting, readyWave, wave, refreshSeconds]);
+    if (!active || !visible) return;
+    const timer = window.setInterval(() => setWave((value) => value + 1), refreshSeconds * 1000);
+    return () => window.clearInterval(timer);
+  }, [active, visible, refreshSeconds]);
 
   useEffect(() => {
     if (!counting) return;
@@ -293,7 +270,6 @@ function AdsterraExperience({
               active={active}
               index={index}
               wave={wave}
-              onLoaded={handleLoaded}
             />
           ))}
           {banners.length === 0 && (
