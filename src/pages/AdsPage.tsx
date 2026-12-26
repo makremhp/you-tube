@@ -742,7 +742,7 @@ export function AdsPage({
             onStart={() => startProvider(provider)}
           />;
         })}
-        <LuckyWheelCard isArabic={isArabic} blocked={activeProvider !== null || monetagBusy} onStart={() => setWheelOpen(true)} />
+        <LuckyWheelCard isArabic={isArabic} blocked={activeProvider !== null || monetagBusy || wheelOpen} onStart={() => setWheelOpen(true)} />
       </div>
 
       {wheelOpen && (
