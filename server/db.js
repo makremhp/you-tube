@@ -308,6 +308,17 @@ export function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`,
         `CREATE INDEX IF NOT EXISTS vr_ad_browse_sessions_user_idx ON vr_ad_browse_sessions (user_id, created_at DESC)`,
+        `CREATE TABLE IF NOT EXISTS vr_ad_codes (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL DEFAULT '',
+          provider TEXT NOT NULL,
+          format TEXT NOT NULL,
+          code TEXT NOT NULL,
+          enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          built_in BOOLEAN NOT NULL DEFAULT FALSE,
+          updated_at TEXT NOT NULL DEFAULT '',
+          position INTEGER NOT NULL DEFAULT 0
+        )`,
         `CREATE TABLE IF NOT EXISTS vr_ip_reputation (
           ip_hash TEXT PRIMARY KEY,
           is_proxy BOOLEAN NOT NULL,

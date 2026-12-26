@@ -1,5 +1,6 @@
 import { authenticate, isAdmin } from './auth.js';
 import { sql, ensureSchema } from './db.js';
+import { listAdCodes, saveAdCodes } from './adCodes.js';
 import { HttpError, fail, ok } from './errors.js';
 import { DEFAULT_WITHDRAWAL_SETTINGS } from './config.js';
 import {
@@ -189,6 +190,7 @@ export async function dispatch(req, res) {
     ok(res, await getPackagePricing());
     return;
   }
+  if (method === 'GET' && key === 'ad-codes') return listAdCodes(res, adminRequest);
   if (maintenance && !adminRequest) {
     fail(res, 503, 'Platform is under maintenance');
     return;
@@ -269,6 +271,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
     if (key === 'admin/settings/ads') return setAdSettings(req, res);
+    if (key === 'admin/settings/ad-codes') return saveAdCodes(req, res);
     if (key === 'admin/settings/rewards') return setTaskRewardSettings(req, res);
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
     if (key === 'admin/settings/youtube') return setYoutubeSettings(req, res);
