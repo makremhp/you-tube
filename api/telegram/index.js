@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { ensureSchema } from "../../server/db.js";
-import { WHEEL_STARS, canPayWheel, settlePaidSpin } from "../../server/wheel.js";
+import { canPayWheel, settlePaidSpin } from "../../server/wheel.js";
 
 const bot = (method, body) => fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -17,8 +17,8 @@ async function webhook(request, response) {
     let allowed = checkout.invoice_payload.startsWith("vidreward:"); // فواتير الإيداع الحالية
     if (checkout.invoice_payload.startsWith("wheel:")) {
       await ensureSchema();
-      allowed = checkout.currency === "XTR" && checkout.total_amount === WHEEL_STARS
-        && await canPayWheel(checkout.invoice_payload.slice(6), checkout.from.id);
+      allowed = checkout.currency === "XTR" && checkout.invoice_payload.length > 6
+        && await canPayWheel(checkout.invoice_payload.slice(6), checkout.from.id, checkout.total_amount);
     }
     await bot("answerPreCheckoutQuery", {
       pre_checkout_query_id: checkout.id, ok: allowed,
