@@ -270,11 +270,19 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
         },'تم حذف الكود نهائيًا');
       };
       const downloadAdCodes=()=>{
-        const lines=[...adstera.ads]
-          .sort((a,b)=>a.provider.localeCompare(b.provider)||a.format.localeCompare(b.format))
-          .map(ad=>ad.code.replace(/\s*[\r\n]+\s*/g,' ').trim())
-          .filter(Boolean);
-        const url=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+        // الأكواد المدمجة محفوظة في سطر واحد؛ نعيدها إلى شكل Adsterra الأصلي. باقي الأكواد تُكتب كما لُصقت.
+        const original=(code:string)=>code.replace(/\r\n?/g,'\n').trim().replace(/<script>window\.atOptions=(\{.*?\});<\/script>/,(_,json)=>{
+          const o=JSON.parse(json);
+          return `<script>\n  atOptions = {\n    'key' : '${o.key}',\n    'format' : '${o.format}',\n    'height' : ${o.height},\n    'width' : ${o.width},\n    'params' : {}\n  };\n</script>`;
+        });
+        const section=(provider:AdProvider,format:AdsteraFormat)=>adstera.ads.filter(ad=>ad.provider===provider&&ad.format===format).map(ad=>original(ad.builtIn?ad.code.replace(/^<script async src=/,'<script src='):ad.code)).filter(Boolean).join('\n');
+        const content=([
+          ['',section('adstera','320x50')],
+          ['//نوع social',section('adstera','social')],
+          ['//Monetag · 320x50',section('monetag','320x50')],
+          ['//Monetag · social',section('monetag','social')],
+        ] as const).filter(([,codes])=>codes).map(([title,codes])=>title?`${title}\n\n${codes}`:codes).join('\n\n\n');
+        const url=URL.createObjectURL(new Blob([content+'\n'],{type:'text/plain;charset=utf-8'}));
         const link=document.createElement('a');
         link.href=url;
         link.download='ads.txt';
