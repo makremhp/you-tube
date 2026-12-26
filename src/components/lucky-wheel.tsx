@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Star, Ticket, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Star, Ticket, UserPlus, Zap } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 import { setRewardAdBusy } from '@/components/social-ad-rotator';
 import { setBrowseTaskActive } from '@/components/page-banner-ad';
@@ -12,16 +12,39 @@ const SPIN_MS = 4000;
 const at = (deg: number, r: number) => `${150 + r * Math.sin((deg * Math.PI) / 180)} ${150 - r * Math.cos((deg * Math.PI) / 180)}`;
 
 export function LuckyWheelCard({ isArabic, blocked, onStart }: { isArabic: boolean; blocked: boolean; onStart: () => void }) {
+  const [wheel, setWheel] = useState<Wheel | null>(null);
+  // يُعاد التحميل بعد إغلاق صفحة العجلة (blocked يتغير عند فتحها وإغلاقها).
+  useEffect(() => { apiGet<Wheel>('wheel').then(setWheel).catch(() => undefined); }, [blocked]);
+  const top = wheel?.prizes?.length ? Math.max(...wheel.prizes.map((p) => p.amount)) : 0.2;
+  const per = wheel?.invitesPerSpin || 2;
+  const done = wheel ? wheel.invited % per : 0;
   return (
-    <section data-testid="card-lucky-wheel" className="flex items-center gap-3 rounded-2xl border border-[#f6c453]/40 bg-[linear-gradient(135deg,#0d5c55,#12303f_60%,#141a30)] p-4 text-white shadow-xl">
-      <div aria-hidden className="h-12 w-12 shrink-0 rounded-full border-[3px] border-[#f6c453]" style={{ background: `conic-gradient(${COLORS.map((c, i) => `${c} ${(i * 100) / 7}% ${((i + 1) * 100) / 7}%`).join(',')})` }} />
-      <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-bold">{isArabic ? 'عجلة الحظ' : 'Lucky wheel'}</h2>
-        <p className="mt-1 text-[11px] text-emerald-100/75">{isArabic ? 'جوائز من 0.01$ حتى 0.2$' : 'Prizes from $0.01 to $0.2'}</p>
+    <section data-testid="card-lucky-wheel" className="relative isolate overflow-hidden rounded-2xl border border-amber-200/60 bg-[radial-gradient(circle_at_94%_0%,rgba(255,224,130,.45),transparent_8rem),linear-gradient(135deg,#8a6212_0%,#5a3d0c_55%,#2b1d08_100%)] p-3 text-white shadow-xl shadow-amber-950/20 transition duration-200 hover:-translate-y-0.5">
+      <div className="flex items-center gap-3 rounded-xl px-1.5 py-1">
+        <img src={`${import.meta.env.BASE_URL}wheel-card.webp`} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-lg" />
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-2">
+            <span className="text-[9px] font-bold uppercase tracking-[.13em] text-amber-200">{isArabic ? 'لف واربح' : 'SPIN & EARN'}</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold text-amber-50/80">Stars</span>
+          </div>
+          <h2 className="truncate text-sm font-bold">{isArabic ? 'عجلة الحظ' : 'Lucky wheel'}</h2>
+        </div>
+        <span dir="ltr" className="shrink-0 rounded-xl bg-[#ffd76a] px-2.5 py-1.5 font-mono text-[10px] font-bold leading-4 text-[#2b1d08]">${top}</span>
       </div>
-      <button type="button" disabled={blocked} onClick={onStart} className="min-h-10 rounded-lg bg-[#f6c453] px-5 text-xs font-bold text-[#17213a] active:scale-[.98] disabled:opacity-50">
-        {isArabic ? 'ابدأ' : 'Start'}
-      </button>
+      <div className="mt-2 px-1">
+        <p className="truncate text-[11px] leading-4 text-amber-50/80">{isArabic ? `ادعُ ${per} أصدقاء للحصول على لفة مجانية.` : `Invite ${per} friends for a free spin.`}</p>
+        <div className="mb-1.5 mt-3 flex items-center justify-between text-[10px] font-semibold text-amber-50/80">
+          <span>{isArabic ? 'لفاتك' : 'Your spins'}: {wheel?.spins ?? 0}</span>
+          <span dir="ltr" className="font-mono">{done} / {per}</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full bg-[#ffd76a]" style={{ width: `${Math.max(2, (done / per) * 100)}%` }} /></div>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 px-1">
+        <span className="text-[10px] text-amber-50/65">{isArabic ? `اللفة المدفوعة: ${wheel?.stars ?? 5} نجوم` : `Paid spin: ${wheel?.stars ?? 5} Stars`}</span>
+        <button type="button" disabled={blocked} onClick={onStart} className="flex min-h-9 items-center gap-2 rounded-lg bg-[#ffd76a] px-3 text-[11px] font-bold text-[#2b1d08] active:scale-[.98] disabled:opacity-50">
+          <Zap size={14} />{isArabic ? 'ابدأ' : 'Start'}
+        </button>
+      </div>
     </section>
   );
 }
@@ -50,7 +73,7 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
   }, []);
 
   const animate = (prize: number) => {
-    const index = wheel!.prizes.findIndex((p) => p.amount === prize);
+    const index = Math.max(0, wheel!.prizes.findIndex((p) => p.amount === prize));
     const target = 360 - (index + 0.5) * (360 / wheel!.prizes.length);
     setRotation((r) => r + 360 * 6 + ((target - (r % 360) + 360) % 360));
     window.setTimeout(() => {
@@ -107,7 +130,9 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
 
   const slice = 360 / (wheel?.prizes.length || 7);
   const Back = isArabic ? ArrowRight : ArrowLeft;
-  const progress = wheel ? wheel.invited % wheel.invitesPerSpin : 0;
+  const per = wheel?.invitesPerSpin || 2;
+  const progress = wheel ? wheel.invited % per : 0;
+  const totalWeight = wheel?.prizes.reduce((sum, p) => sum + p.weight, 0) || 1;
 
   return (
     <div dir={isArabic ? 'rtl' : 'ltr'} className="fixed inset-0 z-[80] overflow-y-auto bg-[radial-gradient(circle_at_50%_28%,#1f3274,#11172c_65%)] text-white">
@@ -122,12 +147,12 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
 
         <section className="w-full rounded-2xl border border-white/10 bg-white/[0.06] p-3">
           <div className="flex items-center gap-3">
-            <p className="flex-1 text-xs leading-5 text-blue-100/85">{t('قم بدعوة صديقين للحصول على لفة واحدة', 'Invite 2 friends to get 1 spin')}</p>
+            <p className="flex-1 text-xs leading-5 text-blue-100/85">{t(`قم بدعوة ${per} أصدقاء للحصول على لفة واحدة`, `Invite ${per} friends to get 1 spin`)}</p>
             <button type="button" onClick={invite} disabled={!userId} className="flex min-h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[11px] font-bold text-[#17213a]"><UserPlus size={14} />{t('دعوة', 'Invite')}</button>
           </div>
-          <div className="mt-2 flex items-center gap-1.5" aria-label={`${progress} / 2`}>
-            {[0, 1].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < progress ? 'bg-[#f6c453]' : 'bg-white/15'}`} />)}
-            <span dir="ltr" className="text-[10px] text-blue-100/70">{progress}/2</span>
+          <div className="mt-2 flex items-center gap-1.5" aria-label={`${progress} / ${per}`}>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"><span className="block h-full bg-[#f6c453]" style={{ width: `${(progress / per) * 100}%` }} /></span>
+            <span dir="ltr" className="text-[10px] text-blue-100/70">{progress}/{per}</span>
           </div>
         </section>
 
@@ -137,7 +162,7 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
             <circle cx="150" cy="150" r="149" fill="#f6c453" />
             <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: '150px 150px', transition: `transform ${SPIN_MS}ms cubic-bezier(.15,.75,.1,1)` }}>
               {wheel?.prizes.map((p, i) => (
-                <g key={p.amount}>
+                <g key={i}>
                   <path d={`M150 150 L${at(i * slice, 136)} A136 136 0 0 1 ${at((i + 1) * slice, 136)}Z`} fill={COLORS[i]} stroke="#fff" strokeWidth="1.5" />
                   <text x="150" y="48" transform={`rotate(${(i + 0.5) * slice} 150 150)`} textAnchor="middle" fill="#fff" fontSize="18" fontWeight="800">${p.amount}</text>
                 </g>
@@ -155,7 +180,7 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
         <div className="grid w-full grid-cols-2 gap-3">
           <button type="button" onClick={() => void spinFree()} disabled={busy || !wheel?.spins} className="h-13 min-h-12 rounded-xl bg-[#f6c453] text-base font-bold text-[#17213a] active:scale-[.98] disabled:opacity-45">{t('لف', 'Spin')}</button>
           <button type="button" onClick={() => void spinStars()} disabled={busy || !wheel} className="flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-sky-300/50 bg-[#2286d6] text-base font-bold active:scale-[.98] disabled:opacity-45">
-            {t('لف بـ', 'Spin for')} {wheel?.stars ?? 5}<Star size={18} className="fill-[#ffd84d] text-[#ffd84d]" />
+            {t('لف بـ', 'Spin for')} {wheel?.stars ?? 5} <Star size={18} className="fill-[#ffd84d] text-[#ffd84d]" />
           </button>
         </div>
 
@@ -163,7 +188,7 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
           <section className="w-full text-center">
             <h2 className="mb-2 text-xs text-blue-100/70">{t('فرص الفوز بكل جائزة', 'Chance of each prize')}</h2>
             <ul dir="ltr" className="grid grid-cols-4 gap-1.5 text-[11px]">
-              {wheel.prizes.map((p) => <li key={p.amount} className="rounded-lg bg-white/[0.06] py-1.5"><b className="block">${p.amount}</b><span className="text-blue-100/60">{p.weight}%</span></li>)}
+              {wheel.prizes.map((p, i) => <li key={i} className="rounded-lg bg-white/[0.06] py-1.5"><b className="block">${p.amount}</b><span className="text-blue-100/60">{Math.round((p.weight / totalWeight) * 1000) / 10}%</span></li>)}
             </ul>
           </section>
         )}
