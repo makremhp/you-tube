@@ -26,6 +26,7 @@ export function ensureSchema() {
           last_active_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`,
         `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS language TEXT`,
+        `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS wheel_bonus_spins INTEGER NOT NULL DEFAULT 0`,
         `CREATE TABLE IF NOT EXISTS vr_wheel_spins (
           id TEXT PRIMARY KEY,
           user_id BIGINT NOT NULL,
@@ -37,6 +38,7 @@ export function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           UNIQUE (user_id, free_no)
         )`,
+        `ALTER TABLE vr_wheel_spins ADD COLUMN IF NOT EXISTS price_stars INTEGER`,
         `CREATE TABLE IF NOT EXISTS vr_campaigns (
           id BIGSERIAL PRIMARY KEY,
           owner_id BIGINT NOT NULL REFERENCES vr_users(id),

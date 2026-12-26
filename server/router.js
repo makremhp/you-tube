@@ -55,7 +55,7 @@ import {
   handleMonetagPostback,
 } from './monetag.js';
 import { getReferrals } from './referrals.js';
-import { createWheelInvoice, getWheel, getWheelSpin, spinFree } from './wheel.js';
+import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
@@ -229,6 +229,7 @@ export async function dispatch(req, res) {
     if (key === 'deposits') return listDeposits(req, res);
     if (key === 'withdrawals') return listWithdrawals(req, res);
     if (key === 'admin/state') return adminState(req, res);
+    if (key === 'admin/settings/wheel') return getWheelSettings(req, res);
     if (key === 'admin/ad-stats') return adminAdStats(req, res);
     if (key === 'admin/notifications/catalog') return handleNotificationPreview(req, res, query);
     if (key === 'admin/notifications/images') return listNotificationImages(req, res);
@@ -254,6 +255,7 @@ export async function dispatch(req, res) {
     if (key === 'ads/monetag/session') return createMonetagSession(req, res);
     if (key === 'ads/browse/start') return startAdBrowse(req, res);
     if (key === 'wheel/spin') return spinFree(req, res);
+    if (key === 'admin/wheel/spins') return grantWheelSpins(req, res);
     if (key === 'wheel/invoice') return createWheelInvoice(req, res);
     if (resource === 'ads' && segments[1] === 'browse' && segments[3] === 'beat' && segments.length === 4) {
       return beatAdBrowse(req, res, readText(segments[2], 64));
@@ -273,6 +275,7 @@ export async function dispatch(req, res) {
 
   if (method === 'PATCH') {
     if (key === 'admin/settings/maintenance') return setMaintenance(req, res);
+    if (key === 'admin/settings/wheel') return setWheelSettings(req, res);
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
     if (key === 'admin/settings/ads') return setAdSettings(req, res);
