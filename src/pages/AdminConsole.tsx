@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement } from 'react';
-import { Activity, CircleDollarSign, Copy, Eye, Megaphone, Search, ShieldCheck, Trash2, Users, Wallet, X, Plus, Code2, RefreshCw, Pencil, Check, Monitor, Layers, ImagePlus, BellRing, ArrowLeft, Send } from 'lucide-react';
+import { Activity, CircleDollarSign, Copy, Eye, Megaphone, Search, ShieldCheck, Trash2, Users, Wallet, X, Plus, Code2, RefreshCw, Pencil, Check, Monitor, Layers, ImagePlus, BellRing, ArrowLeft, Send, Download } from 'lucide-react';
 import { notifyPricingUpdated, usePackagePricing, type LocalPricing, type PricingPlatform } from '@/legacy/pricing';
 import { getEmbedUrl } from '@/legacy/shared';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
@@ -14,7 +14,7 @@ type AdStats = { day: string; monetag: { viewedToday: number; viewedTotal: numbe
 type NotifyResult = { queued?: boolean; targeted: number; sent: number; failed: number; skipped?: number; withImage?: boolean; errors?: Array<{ reason: string; count: number }> };
 const MAX_SITE_IMAGE_CHARS = 2_400_000;
 const SETTINGS_KEY = 'vidreward.admin.settings.v1';
-const defaultSettings: Record<string, any> = { binanceWithdrawMin: 1, web3WithdrawMin: 1, starsDepositMin: 1, web3DepositMin: 1, taskReward: 0.02, youtubeViewerShare: 30, telegramTaskReward: 0.003, tiktokTaskReward: 0.01, monetagDailyLimit: 500, monetagReward: 0.0001, monetagAdsPerReward: 2, adsteraDailyLimit: 100, adsteraReward: 0.0001, browseCardCount: 10, browseRefreshSeconds: 5, referralPercent: 20, maintenance: false };
+const defaultSettings: Record<string, any> = { binanceWithdrawMin: 1, web3WithdrawMin: 1, starsDepositMin: 1, web3DepositMin: 1, taskReward: 0.02, youtubeViewerShare: 30, telegramTaskReward: 0.003, tiktokTaskReward: 0.01, monetagDailyLimit: 500, monetagReward: 0.0001, monetagAdsPerReward: 2, adsteraDailyLimit: 100, adsteraReward: 0.0001, browseCardCount: 10, browseSeconds: 30, browseRefreshSeconds: 5, referralPercent: 20, maintenance: false };
 const emptyState: State = { users: [], deposits: [], withdrawals: [], campaigns: [], proofs: [], ads: [], suspicious: [], adminAudit: [], settings: defaultSettings, reports: [] };
 const labels: Record<string, string> = { overview:'نظرة عامة', users:'مستخدمو Telegram', banned:'المستخدمون المحظورون', deposits:'الإيداعات', 'deposit-detail':'تفاصيل المعاملة', withdrawals:'السحوبات', campaigns:'الحملات', proofs:'إثباتات المهام', ads:'مخزون Adstera', 'ad-stats':'إحصائيات الإعلانات', settings:'الإعدادات', maintenance:'الصيانة', images:'صور المنصة', notifications:'الإشعارات', 'notification-preview':'معاينة إشعارات البوت', 'notification-images':'صور الإشعارات', suspicious:'مستخدمون مشبوهون', audit:'سجل إجراءات الإدارة' };
 const cx = (...classes: Array<string | undefined>) => classes.filter(Boolean).join(' ');
@@ -30,62 +30,16 @@ function getState(): State {
   return emptyState;
  }
 }
-function platformEarnings(data: State) {
- const youtubeProfit = data.campaigns
-  .filter(campaign => String(campaign.platform ?? '').toLowerCase() === 'youtube' && campaign.status !== 'مرفوضة' && campaign.status !== 'مرفوض')
-  .reduce((sum, campaign) => sum + Math.max(0, Number(campaign.spent ?? campaign.budget ?? campaign.price ?? 0) || 0) * ((Number(campaign.platformShare) || 70) / 100), 0);
-
- const taskCampaigns = new Map<string, Row>();
- data.campaigns.forEach(campaign => {
-  const platform = String(campaign.platform ?? '').toLowerCase();
-  if ((platform === 'tiktok' || platform === 'telegram') && campaign.id !== undefined) {
-   taskCampaigns.set(String(campaign.id), campaign);
-  }
- });
- const proofs = data.proofs;
- const taskNet = { tiktok: 0, telegram: 0 };
-
- taskCampaigns.forEach(campaign => {
-  const platform = String(campaign.platform).toLowerCase() as 'tiktok' | 'telegram';
-  const budget = Math.max(0, Number(campaign.price ?? campaign.budget ?? 0) || 0);
-  const target = Math.max(0, Number(campaign.targetCount ?? 0) || 0);
-  if (budget <= 0 || target <= 0) return;
-
-  // Telegram: ربح المنصة = ميزانية الحملة − (مكافأة المهمة × عدد المشتركين المستهدف).
-  // مثال: ميزانية 3$ و700 مشترك و0.003$ لكل مهمة → 3 − (0.003 × 700) = 0.9$.
-  if (platform === 'telegram') {
-   if (campaign.status === 'مرفوضة' || campaign.status === 'مرفوض') return;
-   const telegramReward = Number(data.settings.telegramTaskReward) || 0;
-   taskNet.telegram += Math.max(0, budget - telegramReward * target);
-   return;
-  }
-
-  const linkedProofs = proofs.filter(proof => String(proof.campaignId ?? '') === String(campaign.id));
-  const recordedCompletions = Math.max(
-   0,
-   Number(campaign.completedCount ?? 0) || 0,
-   Array.isArray(campaign.completedUserIds) ? campaign.completedUserIds.length : 0,
-  );
-  const approvedProofs = linkedProofs.filter(proof => proof.status === 'معتمد' || proof.status === 'approved').length;
-  const completions = Math.min(target, linkedProofs.length > 0 ? approvedProofs : recordedCompletions);
-  const userReward = Number(platform === 'tiktok' ? data.settings.tiktokTaskReward : data.settings.telegramTaskReward) || 0;
-  const marginPerTask = budget / target - userReward;
-  taskNet[platform] += marginPerTask * completions;
- });
-
- return {
-  youtube: youtubeProfit,
-  tiktok: taskNet.tiktok,
-  telegram: taskNet.telegram,
-  total: youtubeProfit + taskNet.tiktok + taskNet.telegram,
- };
-}
+type Overview = { users: number; activeCampaigns: number; budgetStopped: number; depositsUsdt: number; userEarnings: number; bannedBySystem: number; platformShare: number | null; tiktokReward: number; telegramReward: number; net: { youtube: number; tiktok: number; telegram: number; total: number } };
+const emptyOverview: Overview = { users: 0, activeCampaigns: 0, budgetStopped: 0, depositsUsdt: 0, userEarnings: 0, bannedBySystem: 0, platformShare: null, tiktokReward: 0, telegramReward: 0, net: { youtube: 0, tiktok: 0, telegram: 0, total: 0 } };
+const usd = (value: number) => `$${(Number(value) || 0).toFixed(3)}`;
 function Field({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) { return <label className="grid gap-1.5 text-xs font-bold text-slate-600">{label}<input {...props} className={cx('w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100', props.className)} /></label>; }
 function Badge({ children }: { children: React.ReactNode }) { const good = ['نشط','ناجح','معتمد','مفعّل','تمت المراجعة'].includes(String(children)); const bad = ['محظور','فاشل','مرفوض','موقوف'].includes(String(children)); return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${good?'bg-emerald-50 text-emerald-700':bad?'bg-rose-50 text-rose-700':'bg-amber-50 text-amber-700'}`}>{children}</span>; }
 
 export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: string; onPageChange: (page: string) => void }) {
  const { language: appLanguage } = useLanguage();
  const [data, setData] = useState<State>(getState);
+ const [overview, setOverview] = useState<Overview>(emptyOverview);
  const pricing = usePackagePricing();
  const [page, setPage] = useState(() => activeScreen.startsWith('admin-') ? activeScreen.slice(6) : 'overview');
  const [selectedDepositId, setSelectedDepositId] = useState<string | null>(null);
@@ -131,6 +85,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
  const loadRemote = async (silent = false) => {
   try {
     const remote = await apiGet<Pick<State, 'users' | 'deposits' | 'withdrawals' | 'campaigns' | 'proofs' | 'suspicious' | 'adminAudit'> & { maintenance?: boolean; withdrawalSettings?: Pick<State['settings'], 'binanceWithdrawMin' | 'web3WithdrawMin'>; depositSettings?: Pick<State['settings'], 'starsDepositMin' | 'web3DepositMin'>; adSettings?: Record<string, number>; taskRewardSettings?: Record<string, number>; youtubeSettings?: { viewerShare?: number } }>('admin/state');
+   if ((remote as { overview?: Overview }).overview) setOverview((remote as { overview?: Overview }).overview!);
    setData(d => ({
     ...d,
      users: (remote.users ?? []).map(user => ({ ...user, avatar: String(user.name ?? '').trim().slice(0, 2) || '—' })),
@@ -235,19 +190,19 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
 
  const content = () => {
    if(page==='overview') {
-    const net = platformEarnings(data);
+    const net = overview.net;
     return <div className="space-y-4">
     <div className="grid grid-cols-2 gap-x-4 rounded-2xl bg-white px-4 sm:grid-cols-3">{[
-    ['مستخدمون مسجلون',data.users.length,Users],
-    ['حملات نشطة',data.campaigns.filter(x=>x.status==='نشطة').length,Megaphone],
-    ['حملات أوقفتها الميزانية',data.campaigns.filter(x=>x.status==='أوقفتها الميزانية').length,Activity],
-    ['إيداعات ناجحة · USDT',data.deposits.filter(x=>x.status==='ناجح').reduce((sum,x)=>sum+(x.method==='Stars'?Number(x.amount??0)*0.01:Number(x.amount??0)),0).toFixed(2),CircleDollarSign],
-    ['إجمالي أرباح المستخدمين',data.users.reduce((sum,u)=>sum+u.earnedBalance,0).toFixed(3),Wallet],
-    ['صافي أرباح المنصة',`$${net.total.toFixed(3)}`,CircleDollarSign],
-    ['مستخدمون حظرهم النظام',data.users.filter(x=>x.bannedBySystem).length,ShieldCheck]
+    ['مستخدمون مسجلون',overview.users,Users],
+    ['حملات نشطة',overview.activeCampaigns,Megaphone],
+    ['حملات أوقفتها الميزانية',overview.budgetStopped,Activity],
+    ['إيداعات ناجحة · USDT',usd(overview.depositsUsdt),CircleDollarSign],
+    ['إجمالي أرباح المستخدمين',usd(overview.userEarnings),Wallet],
+    ['صافي أرباح المنصة',usd(net.total),CircleDollarSign],
+    ['مستخدمون حظرهم النظام',overview.bannedBySystem,ShieldCheck]
      ].map(([l,v,I]:any)=><div key={l} className="flex min-h-[74px] items-center justify-between gap-2 border-b border-slate-100 py-2.5"><div className="min-w-0"><div className="text-[10px] font-bold leading-4 text-slate-500">{l}</div><div className="mt-0.5 flex flex-wrap items-baseline gap-x-2"><span className="text-xl font-extrabold text-[#12234b]">{v}</span></div></div><I className="h-4 w-4 shrink-0 text-[#1557ee]"/></div>)}</div>
     {panel(<div className="grid gap-3 sm:grid-cols-3" data-testid="platform-net-breakdown">
-      {[['YouTube',net.youtube,'70% من ميزانية حملات الفيديو'],['TikTok',net.tiktok,`بعد مكافأة ${Number(data.settings.tiktokTaskReward)}$ لكل مهمة مكتملة`],['Telegram',net.telegram,`الميزانية − (${Number(data.settings.telegramTaskReward)}$ × عدد المشتركين المستهدف)`]].map(([platform,amount,description])=><div key={String(platform)} className="rounded-xl bg-[#f7f9fc] p-3"><div className="text-xs font-extrabold">{platform}</div><div className="mt-1 font-mono text-lg font-bold text-[#1557ee]">${Number(amount).toFixed(3)}</div><p className="mt-1 text-[10px] leading-4 text-slate-500">{description}</p></div>)}
+      {[['YouTube',net.youtube,`${overview.platformShare ?? '—'}% من ميزانية حملات الفيديو`],['TikTok',net.tiktok,`بعد مكافأة ${overview.tiktokReward}$ لكل مهمة مكتملة`],['Telegram',net.telegram,`الميزانية − (${overview.telegramReward}$ × عدد المشتركين المستهدف)`]].map(([platform,amount,description])=><div key={String(platform)} className="rounded-xl bg-[#f7f9fc] p-3"><div className="text-xs font-extrabold">{platform}</div><div className="mt-1 font-mono text-lg font-bold text-[#1557ee]">{usd(Number(amount))}</div><p className="mt-1 text-[10px] leading-4 text-slate-500">{description}</p></div>)}
     </div>)}
     {panel(<><div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#edf3ff] text-[#1557ee]"><ShieldCheck size={20}/></span><div><h2 className="font-extrabold">مركز العمليات</h2><p className="mt-1 text-sm leading-6 text-slate-500">تابع الطلبات والإثباتات وإشارات المخاطر من مساحة واحدة.</p></div></div><div className="mt-5 grid gap-3 md:grid-cols-2">{[['طلبات السحب',data.withdrawals.filter(x=>x.status==='قيد المراجعة').length,'withdrawals'],['إثباتات المهام',data.proofs.filter(x=>x.status==='قيد المراجعة').length,'proofs'],['إشارات المخاطر',data.suspicious.filter(x=>x.status==='مفتوح').length,'suspicious'],['تقارير الإرسال',data.reports.length,'notifications']].map(([a,b,c])=><button key={c} onClick={()=>navigateToPage(String(c))} className="flex items-center justify-between rounded-xl bg-[#f7f9fc] p-4 text-right"><span className="text-sm font-bold">{a}</span><span className="font-mono text-lg font-bold text-[#1557ee]">{b}</span></button>)}</div></>)}
   </div>;
@@ -313,6 +268,20 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
           setAdPreview(current=>current?.id===ad.id?null:current);
           window.scrollTo(0,0);
         },'تم حذف الكود نهائيًا');
+      };
+      const downloadAdCodes=()=>{
+        const lines=[...adstera.ads]
+          .sort((a,b)=>a.provider.localeCompare(b.provider)||a.format.localeCompare(b.format))
+          .map(ad=>ad.code.replace(/\s*[\r\n]+\s*/g,' ').trim())
+          .filter(Boolean);
+        const url=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+        const link=document.createElement('a');
+        link.href=url;
+        link.download='ads.txt';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),1000);
       };
       const editorField='w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#12234b] outline-none transition focus:border-[#1557ee] focus:ring-2 focus:ring-blue-100';
       const draftChange=(patch:Partial<AdsteraAd>)=>{
@@ -381,6 +350,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
           <div className="pointer-events-none absolute -left-12 -top-16 h-52 w-52 rounded-full border border-white/10"/><div className="pointer-events-none absolute -left-4 -top-8 h-36 w-36 rounded-full border border-white/10"/>
           <div className="relative flex flex-wrap items-end justify-between gap-5">
             <div className="max-w-2xl"><div className="mb-2 flex items-center gap-2 text-[10px] font-extrabold tracking-[.14em] text-[#f6c453]"><Code2 size={14}/> ADSTERRA + MONETAG / INVENTORY</div><h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">إدارة أكواد الإعلانات</h2><p className="mt-2 max-w-xl text-xs leading-6 text-blue-100/75 sm:text-sm">أضف أكواد Adsterra أو Monetag التي يوفرها حسابك، وعاين موضعها قبل تفعيل بطاقة الشبكة في صفحة الإعلانات.</p></div>
+            <button type="button" data-testid="button-download-ad-codes" disabled={!adstera.ads.length} className={`${btn} min-h-11 border border-white/20 bg-white/10 px-4 text-white`} onClick={downloadAdCodes}><Download size={16}/> تحميل ads.txt</button>
             <button type="button" data-testid="button-add-ad-code" className={`${primary} min-h-11 rounded-xl bg-[#f6c453] px-4 text-[#17213a] hover:bg-[#ffdc7e]`} onClick={beginAdd}><Plus size={16}/> إضافة كود</button>
           </div>
           <div className="relative mt-5 grid grid-cols-2 gap-2 sm:flex sm:gap-2">
@@ -444,6 +414,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
           adsteraDailyLimit: Number(v.adsteraDailyLimit),
           adsteraReward: Number(v.adsteraReward),
           browseCardCount: Number(v.browseCardCount),
+          browseSeconds: Number(v.browseSeconds),
           browseRefreshSeconds: Number(v.browseRefreshSeconds),
           referralPercent: Number(v.referralPercent),
         });
@@ -538,7 +509,7 @@ function SettingsPanel({values,onSave,pricing,onPricingSave}:{values:Record<stri
  const fields:[string,string][]=[['binanceWithdrawMin','الحد الأدنى للسحب عبر Binance (USDT)'],['web3WithdrawMin','الحد الأدنى للسحب عبر Web3 (USDT)'],['starsDepositMin','الحد الأدنى للإيداع عبر Stars (دولار) · من الخادم'],['web3DepositMin','الحد الأدنى للإيداع عبر Web3 (USDT) · من الخادم'],['youtubeViewerShare','حصة المشاهد من كل مشاهدة YouTube (%) · المنصة تأخذ الباقي · من الخادم'],['telegramTaskReward','مكافأة مهمة Telegram (USDT) · من الخادم'],['tiktokTaskReward','مكافأة مهمة TikTok (USDT) · من الخادم']];
  const openTier=(platform:PricingPlatform,index:number)=>{const tier=pricingDraft[platform][index];setTierDraft({value:String(tier.value),price:String(tier.price)});setEditing({platform,index});};
  const saveTier=()=>{if(!editing)return;const value=Number(tierDraft.value),price=Number(tierDraft.price);if(!Number.isFinite(value)||value<=0||!Number.isFinite(price)||price<0)return;const next={...pricingDraft,[editing.platform]:pricingDraft[editing.platform].map((tier,index)=>index===editing.index?{value,price}:tier)};setPricingDraft(next);onPricingSave(next);setEditing(null);};
-  return <div className="space-y-4"><section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"><h2 className="mb-4 font-extrabold">ضوابط المنصة</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{fields.map(([key,label])=><Field key={key} label={label} type="number" min={key.endsWith('WithdrawMin')?'0.000001':key.endsWith('DepositMin')?'1':undefined} step="any" value={v[key]} onChange={e=>setV({...v,[key]:Number(e.target.value)})}/>)}</div><div className="mt-5 border-t border-slate-100 pt-4"><h3 className="text-sm font-extrabold">الإعلانات (يُطبَّق من الخادم)</h3><p className="mb-3 mt-1 text-xs text-slate-500">عدد المكافآت اليومي لكل مستخدم وسعر المكافأة لكل إعلان. Monetag: مكافأة واحدة بعد مشاهدة العدد المحدد من الإعلانات (الافتراضي 2).</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{([['monetagDailyLimit','Monetag · الحد اليومي (عدد)','1'],['monetagReward','Monetag · سعر المكافأة (USDT)','any'],['monetagAdsPerReward','Monetag · عدد الإعلانات قبل المكافأة (1-10)','1'],['adsteraDailyLimit','Adsterra · الحد اليومي (عدد)','1'],['adsteraReward','Adsterra · سعر المكافأة (USDT)','any']] as [string,string,string][]).map(([key,label,step])=><Field key={key} label={label} type="number" min="0" step={step} value={v[key]} onChange={e=>setV({...v,[key]:Number(e.target.value)})}/>)}</div></div><div className="mt-5 border-t border-slate-100 pt-4"><h3 className="mb-3 text-sm font-extrabold">صفحة التصفح والإحالات</h3><div className="grid gap-3 sm:grid-cols-3">{([['browseCardCount','عدد الكروت الإعلانية (1-10)','1','1','10'],['browseRefreshSeconds','تحديث الإعلانات كل (ثانية)','1','2','300'],['referralPercent','نسبة أرباح الإحالة (%)','any','0','100']] as [string,string,string,string,string][]).map(([key,label,step,min,max])=><Field key={key} label={label} type="number" min={min} max={max} step={step} value={v[key]} onChange={e=>setV({...v,[key]:Number(e.target.value)})}/>)}</div></div><label className="mt-4 flex min-h-11 items-center gap-3 rounded-xl bg-[#fff9eb] p-3 text-sm font-bold"><input type="checkbox" checked={v.maintenance} onChange={e=>setV({...v,maintenance:e.target.checked})}/> وضع الصيانة</label><button disabled={saving} className={`${primary} mt-4 min-h-11`} onClick={async()=>{setSaving(true);try{await onSave(v)}finally{setSaving(false)}}}>{saving?'جارٍ الحفظ…':'حفظ الإعدادات'}</button></section>
+  return <div className="space-y-4"><section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"><h2 className="mb-4 font-extrabold">ضوابط المنصة</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{fields.map(([key,label])=><Field key={key} label={label} type="number" min={key.endsWith('WithdrawMin')?'0.000001':key.endsWith('DepositMin')?'1':undefined} step="any" value={v[key]} onChange={e=>setV({...v,[key]:Number(e.target.value)})}/>)}</div><div className="mt-5 border-t border-slate-100 pt-4"><h3 className="text-sm font-extrabold">الإعلانات (يُطبَّق من الخادم)</h3><p className="mb-3 mt-1 text-xs text-slate-500">عدد المكافآت اليومي لكل مستخدم وسعر المكافأة لكل إعلان. Monetag: مكافأة واحدة بعد مشاهدة العدد المحدد من الإعلانات (الافتراضي 2).</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{([['monetagDailyLimit','Monetag · الحد اليومي (عدد)','1'],['monetagReward','Monetag · سعر المكافأة (USDT)','any'],['monetagAdsPerReward','Monetag · عدد الإعلانات قبل المكافأة (1-10)','1'],['adsteraDailyLimit','Adsterra · الحد اليومي (عدد)','1'],['adsteraReward','Adsterra · سعر المكافأة (USDT)','any']] as [string,string,string][]).map(([key,label,step])=><Field key={key} label={label} type="number" min="0" step={step} value={v[key]} onChange={e=>setV({...v,[key]:Number(e.target.value)})}/>)}</div></div><div className="mt-5 border-t border-slate-100 pt-4"><h3 className="mb-3 text-sm font-extrabold">صفحة التصفح والإحالات</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{([['browseCardCount','عدد الكروت الإعلانية (1-100)','1','1','100'],['browseSeconds','مدة مهمة التصفح (ثانية)','1','5','600'],['browseRefreshSeconds','تحديث الإعلانات كل (ثانية)','1','2','300'],['referralPercent','نسبة أرباح الإحالة (%)','any','0','100']] as [string,string,string,string,string][]).map(([key,label,step,min,max])=><Field key={key} label={label} type="number" min={min} max={max} step={step} value={v[key]} onChange={e=>setV({...v,[key]:Number(e.target.value)})}/>)}</div></div><label className="mt-4 flex min-h-11 items-center gap-3 rounded-xl bg-[#fff9eb] p-3 text-sm font-bold"><input type="checkbox" checked={v.maintenance} onChange={e=>setV({...v,maintenance:e.target.checked})}/> وضع الصيانة</label><button disabled={saving} className={`${primary} mt-4 min-h-11`} onClick={async()=>{setSaving(true);try{await onSave(v)}finally{setSaving(false)}}}>{saving?'جارٍ الحفظ…':'حفظ الإعدادات'}</button></section>
   <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"><div className="mb-4"><h2 className="font-extrabold">أسعار المعلنين</h2><p className="mt-1 text-xs leading-5 text-slate-500">مكافآت مهام Telegram وTikTok الثابتة مستقلة عن هذه الأسعار. تعديل YouTube يسري على الحملات الجديدة فقط.</p></div><div className="space-y-5">{pricingOptions.map(([platform,name])=><div key={platform}><div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-extrabold">{name}</h3><span className="text-[10px] text-slate-400">٤ خيارات ثابتة</span></div><div className="divide-y divide-slate-100 rounded-xl bg-[#f8faff] px-3">{pricingDraft[platform].map((tier,index)=><div key={`${platform}-${index}`} className="flex min-h-14 items-center gap-2 py-2"><div className="min-w-0 flex-1"><div className="truncate text-xs font-bold">{tier.value.toLocaleString('en-US')} {platform==='youtube'?'ثانية':platform==='tiktok'?'متابع':'مشترك'}</div><div className="mt-0.5 text-[11px] text-slate-500">{platform==='youtube'?<><b className="font-mono text-[#12234b]">${tier.price.toFixed(2)}</b> CPM</>:<>سعر المعلن <b className="font-mono text-[#12234b]">${tier.price.toFixed(2)}</b></>}</div></div><button type="button" data-testid={`button-edit-price-${platform}-${index}`} className={`${soft} min-h-10 min-w-[64px]`} onClick={()=>openTier(platform,index)}>تعديل</button></div>)}</div></div>)}</div></section>
   {editing&&<div className="fixed inset-0 z-[120] flex items-end justify-center bg-[#061333]/45 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event=>{if(event.target===event.currentTarget)setEditing(null)}}><section role="dialog" aria-modal="true" aria-labelledby="pricing-editor-title" className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl"><div className="mb-4 flex items-center justify-between"><div><h2 id="pricing-editor-title" className="font-extrabold">تعديل سعر {pricingOptions.find(item=>item[0]===editing.platform)?.[1]}</h2></div><button type="button" aria-label="إغلاق" className="grid h-11 w-11 place-items-center rounded-xl text-slate-500 hover:bg-slate-100" onClick={()=>setEditing(null)}><X size={18}/></button></div><div className="grid gap-3 sm:grid-cols-2"><Field label={editing.platform==='youtube'?'المدة (ثانية) · ثابتة':editing.platform==='tiktok'?'عدد المتابعين':'عدد المشتركين'} type="number" min="1" step="1" disabled={editing.platform==='youtube'} value={tierDraft.value} onChange={event=>setTierDraft({...tierDraft,value:event.target.value})}/><Field label={editing.platform==='youtube'?'سعر CPM ($)':'سعر المعلن ($)'} type="number" min="0" step="0.01" value={tierDraft.price} onChange={event=>setTierDraft({...tierDraft,price:event.target.value})}/></div><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" className={`${soft} min-h-11`} onClick={()=>setEditing(null)}>إغلاق</button><button type="button" className={`${primary} min-h-11`} onClick={saveTier}>حفظ</button></div></section></div>}</div>;
 }

@@ -23,8 +23,6 @@ type DailyProgress = {
   monetag: number;
 };
 
-const ADSTERRA_COUNTDOWN_SECONDS = 30;
-
 // القيم الفعلية (الحد اليومي والمكافأة) تأتي من الخادم وتُحدَّث من لوحة الإدارة؛ هذه قيم احتياطية لحين وصول الردّ.
 type AdConfig = {
   adsteraLimit: number;
@@ -32,6 +30,7 @@ type AdConfig = {
   monetagLimit: number;
   monetagReward: number;
   cardCount: number;
+  browseSeconds: number;
   refreshSeconds: number;
 };
 
@@ -41,6 +40,7 @@ const FALLBACK_AD_CONFIG: AdConfig = {
   monetagLimit: 500,
   monetagReward: 0.0001,
   cardCount: 10,
+  browseSeconds: 30,
   refreshSeconds: 5,
 };
 
@@ -109,7 +109,7 @@ function AdsterraBannerSlot({ ad, index }: { ad: AdsteraAd; index: number }) {
       dir="ltr"
       data-testid={`adsterra-banner-slot-${index + 1}`}
       data-adsterra-key={ad.id}
-      className="h-[50px] w-[320px] max-w-full shrink-0 overflow-hidden bg-white/[0.04] shadow-[0_0_0_1px_rgba(148,163,184,.2)]"
+      className="h-[50px] w-[320px] max-w-full shrink-0 overflow-hidden rounded-[15px] bg-white/[0.04] shadow-[0_0_0_1px_rgba(148,163,184,.2)]"
       aria-label={`Adsterra 320 × 50 banner ${index + 1}`}
     />
   );
@@ -124,6 +124,7 @@ function AdsterraExperience({
   claimError,
   banners,
   cardCount,
+  browseSeconds,
   refreshSeconds,
 }: {
   isArabic: boolean;
@@ -134,9 +135,10 @@ function AdsterraExperience({
   claimError: string;
   banners: AdsteraAd[];
   cardCount: number;
+  browseSeconds: number;
   refreshSeconds: number;
 }) {
-  const [totalMs, setTotalMs] = useState(ADSTERRA_COUNTDOWN_SECONDS * 1000);
+  const [totalMs, setTotalMs] = useState(browseSeconds * 1000);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [synced, setSynced] = useState(false);
   const [taskBanners] = useState(banners);
@@ -271,7 +273,7 @@ function AdsterraExperience({
           </p>
         )}
         <div data-testid="container-adsterra-banners" className="mt-6 flex w-full flex-col items-center gap-3">
-          {Array.from({ length: Math.min(cardCount, taskBanners.length) }, (_, index) => (
+          {Array.from({ length: taskBanners.length ? cardCount : 0 }, (_, index) => (
             <AdsterraBannerSlot
               key={index}
               index={index}
@@ -322,6 +324,7 @@ function RewardAdCard({
   reward,
   completed,
   limit,
+  seconds,
   blocked,
   isArabic,
   onStart,
@@ -333,6 +336,7 @@ function RewardAdCard({
   reward: number;
   completed: number;
   limit: number;
+  seconds: number;
   blocked: boolean;
   isArabic: boolean;
   onStart: () => void;
@@ -375,7 +379,7 @@ function RewardAdCard({
         <div className="mb-1.5 mt-3 flex items-center justify-between text-[10px] font-semibold text-blue-100/75">
           {isMonetag ? <span /> : <span className="flex items-center gap-1.5">
             <Clock3 size={13} className="text-cyan-200" />
-            {`${ADSTERRA_COUNTDOWN_SECONDS} ${isArabic ? 'ثانية' : 'seconds'}`}
+            {`${seconds} ${isArabic ? 'ثانية' : 'seconds'}`}
           </span>}
           <span data-testid="text-task-limit-adstera" className="font-mono">
             {completed} / {limit} {isArabic ? 'اليوم' : 'today'}
@@ -468,7 +472,7 @@ export function AdsPage({
   useEffect(() => {
     if (!userId) return;
     Promise.all([
-      apiGet<{ claimedToday: number; dailyLimit: number; reward: number; cardCount?: number; refreshSeconds?: number }>('ads/progress/adstera'),
+      apiGet<{ claimedToday: number; dailyLimit: number; reward: number; cardCount?: number; browseSeconds?: number; refreshSeconds?: number }>('ads/progress/adstera'),
       apiGet<{ claimedToday: number; dailyLimit: number; reward: number }>('ads/progress/monetag'),
     ])
       .then(([adstera, monetag]) => {
@@ -478,6 +482,7 @@ export function AdsPage({
           monetagLimit: Number(monetag.dailyLimit),
           monetagReward: Number(monetag.reward),
           cardCount: Number(adstera.cardCount) || FALLBACK_AD_CONFIG.cardCount,
+          browseSeconds: Number(adstera.browseSeconds) || FALLBACK_AD_CONFIG.browseSeconds,
           refreshSeconds: Number(adstera.refreshSeconds) || FALLBACK_AD_CONFIG.refreshSeconds,
         });
         setProgress({
@@ -723,12 +728,13 @@ export function AdsPage({
             provider={provider}
             title={provider === 'monetag' && isArabic ? 'شاهد إعلانات مونيتاج' : (isArabic ? `شاهد إعلانات ${name}` : `Watch ${name} ads`)}
             description={provider === 'monetag' ? '' : available
-              ? (isArabic ? `شاهد الإعلان لمدة 30 ثانية واربح ${formatReward(reward)} لكل إعلان.` : `Watch for 30 seconds and earn ${formatReward(reward)} per ad.`)
+              ? (isArabic ? `شاهد الإعلان لمدة ${config.browseSeconds} ثانية واربح ${formatReward(reward)} لكل إعلان.` : `Watch for ${config.browseSeconds} seconds and earn ${formatReward(reward)} per ad.`)
               : (isArabic ? `لا توجد شيفرات ${name} مفعّلة حاليًا.` : `No ${name} ad codes are enabled yet.`)}
             label={provider === 'monetag' ? '' : available ? (isArabic ? 'شاهد واربح' : 'WATCH & EARN') : (isArabic ? 'غير مهيأ' : 'NOT CONFIGURED')}
             reward={reward}
             completed={completed}
             limit={limit}
+            seconds={config.browseSeconds}
             blocked={activeProvider !== null || monetagBusy || !available}
             isArabic={isArabic}
             onStart={() => startProvider(provider)}
@@ -743,6 +749,7 @@ export function AdsPage({
           reward={config.adsteraReward}
           banners={activeBannerAds}
           cardCount={config.cardCount}
+          browseSeconds={config.browseSeconds}
           refreshSeconds={config.refreshSeconds}
           onClaim={(sessionId) => { void completeAd(activeProvider, sessionId); }}
           claiming={claiming}
