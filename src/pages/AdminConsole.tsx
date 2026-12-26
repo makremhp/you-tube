@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement } from 'react';
-import { Activity, CircleDollarSign, Copy, Eye, Megaphone, Search, ShieldCheck, Trash2, Users, Wallet, X, Plus, Code2, RefreshCw, Pencil, Check, Monitor, Layers, ImagePlus, BellRing, ArrowLeft, Send, Download } from 'lucide-react';
+import { Activity, CircleDollarSign, Copy, Eye, Megaphone, Search, ShieldCheck, Trash2, Users, Wallet, X, Plus, Code2, RefreshCw, Pencil, Check, Monitor, Layers, ImagePlus, BellRing, ArrowLeft, Send } from 'lucide-react';
 import { notifyPricingUpdated, usePackagePricing, type LocalPricing, type PricingPlatform } from '@/legacy/pricing';
 import { getEmbedUrl } from '@/legacy/shared';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
@@ -269,7 +269,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
           window.scrollTo(0,0);
         },'تم حذف الكود نهائيًا');
       };
-      const downloadAdCodes=()=>{
+      const sendAdCodes=async()=>{
         // الأكواد المدمجة محفوظة في سطر واحد؛ نعيدها إلى شكل Adsterra الأصلي. باقي الأكواد تُكتب كما لُصقت.
         const original=(code:string)=>code.replace(/\r\n?/g,'\n').trim().replace(/<script>window\.atOptions=(\{.*?\});<\/script>/,(_,json)=>{
           const o=JSON.parse(json);
@@ -282,14 +282,12 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
           ['//Monetag · 320x50',section('monetag','320x50')],
           ['//Monetag · social',section('monetag','social')],
         ] as const).filter(([,codes])=>codes).map(([title,codes])=>title?`${title}\n\n${codes}`:codes).join('\n\n\n');
-        const url=URL.createObjectURL(new Blob([content+'\n'],{type:'text/plain;charset=utf-8'}));
-        const link=document.createElement('a');
-        link.href=url;
-        link.download='ads.txt';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+        try{
+          await apiPost('admin/ad-codes/send',{content:content+'\n'});
+          announce('تم إرسال ads.txt إلى محادثتك مع البوت');
+        }catch(error){
+          announce(error instanceof ApiError && error.message && error.message!=='Request failed' ? error.message : 'تعذر إرسال الملف');
+        }
       };
       const editorField='w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#12234b] outline-none transition focus:border-[#1557ee] focus:ring-2 focus:ring-blue-100';
       const draftChange=(patch:Partial<AdsteraAd>)=>{
@@ -358,7 +356,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
           <div className="pointer-events-none absolute -left-12 -top-16 h-52 w-52 rounded-full border border-white/10"/><div className="pointer-events-none absolute -left-4 -top-8 h-36 w-36 rounded-full border border-white/10"/>
           <div className="relative flex flex-wrap items-end justify-between gap-5">
             <div className="max-w-2xl"><div className="mb-2 flex items-center gap-2 text-[10px] font-extrabold tracking-[.14em] text-[#f6c453]"><Code2 size={14}/> ADSTERRA + MONETAG / INVENTORY</div><h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">إدارة أكواد الإعلانات</h2><p className="mt-2 max-w-xl text-xs leading-6 text-blue-100/75 sm:text-sm">أضف أكواد Adsterra أو Monetag التي يوفرها حسابك، وعاين موضعها قبل تفعيل بطاقة الشبكة في صفحة الإعلانات.</p></div>
-            <button type="button" data-testid="button-download-ad-codes" disabled={!adstera.ads.length} className={`${btn} min-h-11 border border-white/20 bg-white/10 px-4 text-white`} onClick={downloadAdCodes}><Download size={16}/> تحميل ads.txt</button>
+            <button type="button" data-testid="button-send-ad-codes" disabled={!adstera.ads.length} className={`${btn} min-h-11 border border-white/20 bg-white/10 px-4 text-white`} onClick={()=>void sendAdCodes()}><Send size={16}/> إرسال ads.txt للبوت</button>
             <button type="button" data-testid="button-add-ad-code" className={`${primary} min-h-11 rounded-xl bg-[#f6c453] px-4 text-[#17213a] hover:bg-[#ffdc7e]`} onClick={beginAdd}><Plus size={16}/> إضافة كود</button>
           </div>
           <div className="relative mt-5 grid grid-cols-2 gap-2 sm:flex sm:gap-2">
