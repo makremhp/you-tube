@@ -34,7 +34,6 @@ async function nextMemoTag(userId) {
 }
 
 // مدة التصفح المطلوبة بالثواني، ويُسمح بتسامح 10% لاختلاف توقيت النبضات.
-const AD_BROWSE_SECONDS = Number(process.env.AD_BROWSE_SECONDS ?? 30);
 const AD_BROWSE_TOLERANCE = 0.9;
 // أقصى زمن يُحتسب لنبضة واحدة: النبضات المتأخرة (تبويب مخفي/إغلاق مؤقت) لا تُحتسب إلا بهذا السقف.
 const AD_BEAT_MAX_MS = 3500;
@@ -48,15 +47,16 @@ export async function startAdBrowse(req, res) {
   const provider = readText(req.body?.provider ?? 'adstera', 20);
   if (provider !== 'adstera') throw new HttpError(400, 'Invalid request');
   const id = newIdentifier('BRW');
+  const { browseSeconds } = await getAdSettings();
   // جلسة جديدة عند كل فتح للصفحة: إغلاق الصفحة وإعادة فتحها يصفّر التقدم، وتُحذف الجلسات القديمة غير المستلمة.
   await sql.query(
     `WITH cleanup AS (
        DELETE FROM vr_ad_browse_sessions WHERE user_id = $2 AND (claimed = FALSE OR created_at < now() - interval '1 day')
      )
      INSERT INTO vr_ad_browse_sessions (id, user_id, provider, required_ms) VALUES ($1, $2, $3, $4)`,
-    [id, user.id, provider, AD_BROWSE_SECONDS * 1000],
+    [id, user.id, provider, browseSeconds * 1000],
   );
-  ok(res, { id, requiredSeconds: AD_BROWSE_SECONDS }, 201);
+  ok(res, { id, requiredSeconds: browseSeconds }, 201);
 }
 
 export async function beatAdBrowse(req, res, sessionId) {
@@ -77,8 +77,13 @@ export async function beatAdBrowse(req, res, sessionId) {
 export async function claimAdReward(req, res, provider = 'adstera') {
   const user = await requireUser(req);
   const rewardsTable = provider === 'monetag' ? 'vr_monetag_ad_rewards' : 'vr_ad_rewards';
-  const { limit, reward } = providerAdConfig(await getAdSettings(), provider);
+  const adSettings = await getAdSettings();
+  const { limit, reward } = providerAdConfig(adSettings, provider);
   const requireSession = provider === 'adstera' && browseSessionRequired();
+  // مدة تصفح أقصر من الفاصل الأدنى بين المكافآت يجب ألا تؤدي إلى رفض الاستلام.
+  const minInterval = requireSession
+    ? Math.min(AD_MIN_INTERVAL_SECONDS, adSettings.browseSeconds * AD_BROWSE_TOLERANCE)
+    : AD_MIN_INTERVAL_SECONDS;
   const sessionId = requireSession ? readText(req.body?.sessionId, 64) : null;
   if (requireSession && !sessionId) throw new HttpError(409, 'Browsing not completed');
   // عند اشتراط الجلسة: تُقفل وتُستهلك داخل نفس الاستعلام الذرّي مع المكافأة، فلا تُصرف جلسة مرتين.
@@ -105,7 +110,7 @@ export async function claimAdReward(req, res, provider = 'adstera') {
        RETURNING id
      ), ${referralCommissionCtes(`SELECT 'ad:${rewardsTable}:' || credit.id || ':' || extract(epoch FROM bump.last_at), credit.id, $3::numeric FROM credit, bump`)}
      SELECT count FROM bump`,
-    [user.id, limit, reward, AD_MIN_INTERVAL_SECONDS, requireSession, sessionId, AD_BROWSE_TOLERANCE],
+    [user.id, limit, reward, minInterval, requireSession, sessionId, AD_BROWSE_TOLERANCE],
   );
   if (!rows.length) {
     if (requireSession) {
@@ -131,6 +136,7 @@ export async function getAdProgress(req, res, provider = 'adstera') {
   const { limit, reward } = providerAdConfig(settings, provider);
   ok(res, {
     cardCount: settings.browseCardCount,
+    browseSeconds: settings.browseSeconds,
     refreshSeconds: settings.browseRefreshSeconds,
     claimedToday: Number(rows[0]?.count ?? 0),
     dailyLimit: limit,

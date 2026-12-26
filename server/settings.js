@@ -18,6 +18,7 @@ export const DEFAULT_AD_SETTINGS = Object.freeze({
   adsteraDailyLimit: AD_DAILY_LIMIT,
   adsteraReward: AD_REWARD,
   browseCardCount: 10,
+  browseSeconds: Number(process.env.AD_BROWSE_SECONDS ?? 30),
   browseRefreshSeconds: 5,
   referralPercent: 20,
 });
@@ -107,7 +108,8 @@ export function normalizeAdSettings(value) {
     monetagAdsPerReward: readAdsPerReward(source.monetagAdsPerReward, DEFAULT_AD_SETTINGS.monetagAdsPerReward),
     adsteraDailyLimit: readLimit(source.adsteraDailyLimit, DEFAULT_AD_SETTINGS.adsteraDailyLimit),
     adsteraReward: readReward(source.adsteraReward, DEFAULT_AD_SETTINGS.adsteraReward),
-    browseCardCount: readIntRange(source.browseCardCount, DEFAULT_AD_SETTINGS.browseCardCount, 1, 10),
+    browseCardCount: readIntRange(source.browseCardCount, DEFAULT_AD_SETTINGS.browseCardCount, 1, 100),
+    browseSeconds: readIntRange(source.browseSeconds, DEFAULT_AD_SETTINGS.browseSeconds, 5, 600),
     browseRefreshSeconds: readIntRange(source.browseRefreshSeconds, DEFAULT_AD_SETTINGS.browseRefreshSeconds, 2, 300),
     referralPercent: readPercent(source.referralPercent, DEFAULT_AD_SETTINGS.referralPercent),
   };

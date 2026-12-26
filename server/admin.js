@@ -44,6 +44,51 @@ const ADMIN_USER_COLUMNS = `id::float8 AS id,
               to_char(last_active_at, 'YYYY-MM-DD HH24:MI') AS "lastActive",
               COALESCE(invited_by::text, '—') AS "invitedBy"`;
 
+// أرقام «نظرة عامة» تُحسب في قاعدة البيانات على كل السجلات (لا على القوائم المحدودة المرسلة للوحة).
+async function adminOverview({ telegramTaskReward, tiktokTaskReward }, { platformShare }) {
+  const [totals] = await sql.query(
+    `SELECT
+       (SELECT count(*) FROM vr_users)::int AS users,
+       (SELECT count(*) FROM vr_users WHERE banned_by_system)::int AS "bannedBySystem",
+       (SELECT COALESCE(sum(earned_balance), 0) FROM vr_users)::float8 AS "userEarnings",
+       (SELECT count(*) FROM vr_campaigns WHERE status = 'نشط')::int AS "activeCampaigns",
+       (SELECT count(*) FROM vr_campaigns WHERE status = 'أوقفتها الميزانية')::int AS "budgetStopped",
+       (SELECT COALESCE(sum(amount), 0) FROM vr_deposits WHERE status = 'تم')::float8 AS "depositsUsdt"`,
+  );
+  // YouTube: حصة المنصة من الميزانية. TikTok: (الميزانية/المستهدف − المكافأة) × المكتمل.
+  // Telegram: الميزانية − (المكافأة × المستهدف).
+  const [net] = await sql.query(
+    `WITH campaigns AS (
+       SELECT c.id, c.platform, c.status,
+              GREATEST(0, COALESCE(c.campaign_budget, c.price, 0)) AS budget,
+              GREATEST(0, COALESCE(c.target_count, 0)) AS target,
+              COALESCE(NULLIF(c.platform_share, 0), $1::numeric) AS share,
+              GREATEST(0, c.completed_count) AS completed,
+              p.total AS proofs, p.approved
+       FROM vr_campaigns c
+       LEFT JOIN LATERAL (
+         SELECT count(*) AS total, count(*) FILTER (WHERE status = 'approved') AS approved
+         FROM vr_completions WHERE campaign_id = c.id AND proof_image IS NOT NULL
+       ) p ON TRUE
+     )
+     SELECT
+       COALESCE(sum(budget * share / 100) FILTER (WHERE platform = 'youtube' AND status <> 'مرفوض'), 0)::float8 AS youtube,
+       COALESCE(sum((budget / NULLIF(target, 0) - $2::numeric) * LEAST(target, CASE WHEN proofs > 0 THEN approved ELSE completed END))
+         FILTER (WHERE platform = 'tiktok' AND budget > 0 AND target > 0), 0)::float8 AS tiktok,
+       COALESCE(sum(GREATEST(0, budget - $3::numeric * target))
+         FILTER (WHERE platform = 'telegram' AND budget > 0 AND target > 0 AND status <> 'مرفوض'), 0)::float8 AS telegram
+     FROM campaigns`,
+    [platformShare, tiktokTaskReward, telegramTaskReward],
+  );
+  return {
+    ...totals,
+    platformShare,
+    tiktokReward: tiktokTaskReward,
+    telegramReward: telegramTaskReward,
+    net: { ...net, total: net.youtube + net.tiktok + net.telegram },
+  };
+}
+
 export async function adminState(req, res) {
   await requireAdmin(req);
   const [users, deposits, withdrawals, campaigns, proofs, suspicious, adminAudit, settings] = await Promise.all([
@@ -111,14 +156,18 @@ export async function adminState(req, res) {
      FROM vr_publish_proofs ORDER BY created_at DESC LIMIT 500`,
   );
   proofs.push(...publishProofs);
+  const taskRewardSettings = await getTaskRewardSettings();
+  const youtubeSettings = await getYoutubeSettings();
+  const overview = await adminOverview(taskRewardSettings, youtubeSettings);
   ok(res, {
+    overview,
     users, deposits, withdrawals, campaigns, proofs, suspicious, adminAudit,
     maintenance: settings[0]?.maintenance === 'true',
     withdrawalSettings: await getWithdrawalSettings(),
     depositSettings: await getDepositSettings(),
     adSettings: await getAdSettings(),
-    taskRewardSettings: await getTaskRewardSettings(),
-    youtubeSettings: await getYoutubeSettings(),
+    taskRewardSettings,
+    youtubeSettings,
   });
 }
 
@@ -261,9 +310,13 @@ export async function setAdSettings(req, res) {
   const current = await getAdSettings();
   const browseCardCount = Number(body.browseCardCount ?? current.browseCardCount);
   const browseRefreshSeconds = Number(body.browseRefreshSeconds ?? current.browseRefreshSeconds);
+  const browseSeconds = Number(body.browseSeconds ?? current.browseSeconds);
   const referralPercent = Number(body.referralPercent ?? current.referralPercent);
-  if (!Number.isInteger(browseCardCount) || browseCardCount < 1 || browseCardCount > 10) {
-    throw new HttpError(400, 'عدد الكروت الإعلانية يجب أن يكون من 1 إلى 10');
+  if (!Number.isInteger(browseCardCount) || browseCardCount < 1 || browseCardCount > 100) {
+    throw new HttpError(400, 'عدد الكروت الإعلانية يجب أن يكون من 1 إلى 100');
+  }
+  if (!Number.isInteger(browseSeconds) || browseSeconds < 5 || browseSeconds > 600) {
+    throw new HttpError(400, 'مدة مهمة التصفح يجب أن تكون من 5 إلى 600 ثانية');
   }
   if (!Number.isInteger(browseRefreshSeconds) || browseRefreshSeconds < 2 || browseRefreshSeconds > 300) {
     throw new HttpError(400, 'توقيت التحديث يجب أن يكون من 2 إلى 300 ثانية');
@@ -271,7 +324,7 @@ export async function setAdSettings(req, res) {
   if (!Number.isFinite(referralPercent) || referralPercent < 0 || referralPercent > 100) {
     throw new HttpError(400, 'نسبة الإحالة يجب أن تكون من 0 إلى 100');
   }
-  const adSettings = normalizeAdSettings({ monetagDailyLimit, monetagReward, monetagAdsPerReward, adsteraDailyLimit, adsteraReward, browseCardCount, browseRefreshSeconds, referralPercent });
+  const adSettings = normalizeAdSettings({ monetagDailyLimit, monetagReward, monetagAdsPerReward, adsteraDailyLimit, adsteraReward, browseCardCount, browseSeconds, browseRefreshSeconds, referralPercent });
   await sql.query(
     `INSERT INTO vr_platform_settings (key, value, updated_at)
      VALUES ('ads', $1::jsonb, now())
