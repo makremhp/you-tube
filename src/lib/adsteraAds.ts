@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiGet, apiPatch } from '@/lib/api';
 
 export type AdsteraFormat = 'social' | '320x50';
 export type AdProvider = 'adstera' | 'monetag';
@@ -117,7 +118,8 @@ function readLegacyCustomAds(): AdsteraAd[] {
   }
 }
 
-export function getAdsteraAds(): AdsteraAd[] {
+// احتياطي محلي: الأكواد المدمجة مع أي تعديلات قديمة محفوظة في هذا المتصفح.
+function getLocalAds(): AdsteraAd[] {
   const allDefaults = makeDefaults();
   const knownIds = new Set(allDefaults.map((ad) => ad.id));
   const deletedBuiltInIds = readDeletedBuiltInIds();
@@ -143,11 +145,6 @@ export function getAdsteraAds(): AdsteraAd[] {
   }
 }
 
-export function saveAdsteraAds(ads: AdsteraAd[]): void {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ads));
-  window.dispatchEvent(new Event(CHANGE_EVENT));
-}
-
 function readDeletedBuiltInIds(): Set<string> {
   try {
     const ids = JSON.parse(window.localStorage.getItem(DELETED_BUILT_INS_KEY) ?? '[]') as unknown;
@@ -155,19 +152,6 @@ function readDeletedBuiltInIds(): Set<string> {
   } catch {
     return new Set();
   }
-}
-
-export function deleteAdsteraAd(id: string): void {
-  const ad = getAdsteraAds().find((item) => item.id === id);
-  if (!ad) return;
-
-  if (ad.builtIn) {
-    const deletedIds = readDeletedBuiltInIds();
-    deletedIds.add(id);
-    window.localStorage.setItem(DELETED_BUILT_INS_KEY, JSON.stringify([...deletedIds]));
-  }
-
-  saveAdsteraAds(getAdsteraAds().filter((item) => item.id !== id));
 }
 
 export function buildAdsteraDocument(ad: AdsteraAd): string {
@@ -189,23 +173,90 @@ export function buildAdsteraDocument(ad: AdsteraAd): string {
 </html>`;
 }
 
+type ServerCodes = { initialized: boolean; ads: AdsteraAd[] };
+
+const SERVER_CACHE_KEY = 'vidreward.adcodes.server.v1';
+const REFRESH_AFTER_MS = 60_000;
+
+let serverCodes: ServerCodes | null = readCachedCodes();
+let fetched = false; // وصل ردّ فعلي من الخادم في هذه الجلسة.
+let failed = false;
+let fetchedAt = 0;
+let pending: Promise<void> | null = null;
+
+function isServerCodes(value: unknown): value is ServerCodes {
+  const data = value as Partial<ServerCodes> | null;
+  return Boolean(data) && typeof data!.initialized === 'boolean' && Array.isArray(data!.ads) && data!.ads.every(isAdsteraAd);
+}
+
+function readCachedCodes(): ServerCodes | null {
+  try {
+    const cached = JSON.parse(window.localStorage.getItem(SERVER_CACHE_KEY) ?? 'null') as unknown;
+    return isServerCodes(cached) ? cached : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyServerCodes(data: ServerCodes) {
+  serverCodes = data;
+  fetched = true;
+  failed = false;
+  fetchedAt = Date.now();
+  try {
+    window.localStorage.setItem(SERVER_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // التخزين اختياري.
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+function loadAdCodes(): void {
+  if (pending || Date.now() - fetchedAt < REFRESH_AFTER_MS) return;
+  pending = apiGet<unknown>('ad-codes')
+    .then((data) => {
+      if (!isServerCodes(data)) throw new Error('Invalid ad codes response');
+      applyServerCodes(data);
+    })
+    .catch(() => {
+      failed = true;
+      fetchedAt = Date.now();
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+    })
+    .finally(() => { pending = null; });
+}
+
+export function getAdsteraAds(): AdsteraAd[] {
+  if (serverCodes?.initialized) return serverCodes.ads;
+  // قبل أول ردّ لا نعرض شيئًا، حتى لا يظهر كود عطّله المشرف.
+  return serverCodes || failed ? getLocalAds() : [];
+}
+
 export function useAdsteraAds() {
+  const [, setVersion] = useState(0);
   const [ads, setAds] = useState<AdsteraAd[]>(getAdsteraAds);
-  const refresh = useCallback(() => setAds(getAdsteraAds()), []);
+  const refresh = useCallback(() => {
+    setAds(getAdsteraAds());
+    setVersion((value) => value + 1);
+  }, []);
 
   useEffect(() => {
+    const reload = () => { if (document.visibilityState === 'visible') loadAdCodes(); };
     window.addEventListener(CHANGE_EVENT, refresh);
-    window.addEventListener('storage', refresh);
+    document.addEventListener('visibilitychange', reload);
+    refresh();
+    loadAdCodes();
     return () => {
       window.removeEventListener(CHANGE_EVENT, refresh);
-      window.removeEventListener('storage', refresh);
+      document.removeEventListener('visibilitychange', reload);
     };
   }, [refresh]);
 
-  const save = useCallback((next: AdsteraAd[]) => {
-    saveAdsteraAds(next);
-    setAds(next);
+  // للمشرف فقط (الخادم يرفض غيره). لا حفظ قبل تحميل قائمة الخادم حتى لا تُستبدل بقائمة قديمة.
+  const save = useCallback(async (next: AdsteraAd[]) => {
+    if (!fetched) throw new Error('لم يتم تحميل الأكواد من الخادم بعد');
+    applyServerCodes(await apiPatch<ServerCodes>('admin/settings/ad-codes', { ads: next }));
   }, []);
 
-  return { ads, save };
+  return { ads, save, ready: fetched, published: Boolean(serverCodes?.initialized) };
 }
