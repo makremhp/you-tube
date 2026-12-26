@@ -9,14 +9,17 @@ const DEFAULTS = {
   invitesPerSpin: 2,
   prizes: [
     { amount: 0.01, weight: 40 }, { amount: 0.02, weight: 25 }, { amount: 0.03, weight: 15 },
-    { amount: 0.05, weight: 10 }, { amount: 0.08, weight: 5 }, { amount: 0.1, weight: 3 }, { amount: 0.2, weight: 2 },
+    { amount: 0.05, weight: 10 }, { amount: 0.08, weight: 5 }, { amount: 0.1, weight: 3 }, { amount: 0.15, weight: 2 }, { amount: 0.2, weight: 2 },
   ],
 };
 
 async function getSettings() {
   const [row] = await sql.query(`SELECT value FROM vr_platform_settings WHERE key = 'wheel'`);
   const value = typeof row?.value === 'string' ? JSON.parse(row.value) : row?.value;
-  return { ...DEFAULTS, ...value };
+  const settings = { ...DEFAULTS, ...value };
+  // إعدادات محفوظة قديمة بسبع جوائز: تُضاف الثامنة تلقائيًا.
+  if (settings.prizes.length === 7) settings.prizes = [...settings.prizes, { amount: 0.15, weight: 2 }];
+  return settings;
 }
 
 function drawPrize(prizes) {
@@ -55,10 +58,10 @@ export async function setWheelSettings(req, res) {
     .map((p) => ({ amount: Number(p?.amount), weight: Number(p?.weight) }));
   const inRange = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
   if (!inRange(stars, 10000) || !inRange(invitesPerSpin, 1000)) throw new HttpError(400, 'سعر اللفة أو عدد الدعوات غير صالح');
-  if (prizes.length !== 7
+  if (prizes.length !== 8
     || prizes.some((p) => !(p.amount >= 0.000001 && p.amount <= 100) || !Number.isInteger(p.weight) || p.weight < 0 || p.weight > 1000000)
     || !prizes.some((p) => p.weight > 0)) {
-    throw new HttpError(400, 'يجب إدخال 7 جوائز صحيحة، ووزن واحد على الأقل أكبر من صفر');
+    throw new HttpError(400, 'يجب إدخال 8 جوائز صحيحة، ووزن واحد على الأقل أكبر من صفر');
   }
   const value = { stars, invitesPerSpin, prizes };
   await sql.query(
