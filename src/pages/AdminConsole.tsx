@@ -3,7 +3,7 @@ import { Activity, CircleDollarSign, Copy, Eye, Megaphone, Search, ShieldCheck, 
 import { notifyPricingUpdated, usePackagePricing, type LocalPricing, type PricingPlatform } from '@/legacy/pricing';
 import { getEmbedUrl } from '@/legacy/shared';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
-import { buildAdsteraDocument, deleteAdsteraAd, useAdsteraAds, type AdProvider, type AdsteraAd, type AdsteraFormat } from '@/lib/adsteraAds';
+import { buildAdsteraDocument, useAdsteraAds, type AdProvider, type AdsteraAd, type AdsteraFormat } from '@/lib/adsteraAds';
 import { useLanguage, type Language } from '@/i18n';
 import { SITE_IMAGE_SLOTS, refreshSiteImages, siteImageSrc, useSiteImages, type SiteImageSlot } from '@/lib/siteImages';
 
@@ -244,26 +244,27 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
         setAdPreviewKey(value=>value+1);
         window.scrollTo(0,0);
       };
-      const saveDraft=()=>{
+      const saveDraft=async()=>{
         if(!adDraft){return;}
         if(!adDraft.name.trim()){announce('أدخل اسمًا واضحًا للكود قبل الحفظ');return;}
         if(!adDraft.code.trim()){announce('أضف الشيفرة المطلوبة قبل الحفظ');return;}
         try{
           const nextAd={...adDraft,name:adDraft.name.trim(),updatedAt:new Date().toISOString().slice(0,10)};
-          adstera.save(adstera.ads.some(ad=>ad.id===nextAd.id)?adstera.ads.map(ad=>ad.id===nextAd.id?nextAd:ad):[nextAd,...adstera.ads]);
+          await adstera.save(adstera.ads.some(ad=>ad.id===nextAd.id)?adstera.ads.map(ad=>ad.id===nextAd.id?nextAd:ad):[nextAd,...adstera.ads]);
            setAdDraft(null);
            setAdPreview(null);
           announce('تم حفظ كود Adstera بنجاح');
            window.scrollTo(0,0);
-        }catch{announce('تعذر حفظ الكود. تحقق من مساحة التخزين ثم حاول مجددًا');}
+        }catch{announce('تعذر حفظ الكود على الخادم. تحقق من الاتصال ثم حاول مجددًا');}
       };
-      const toggleAd=(ad:AdsteraAd)=>{
-        try{adstera.save(adstera.ads.map(item=>item.id===ad.id?{...item,enabled:!item.enabled,updatedAt:new Date().toISOString().slice(0,10)}:item));announce(ad.enabled?'تم تعطيل الكود':'تم تفعيل الكود');}
+      const toggleAd=async(ad:AdsteraAd)=>{
+        try{await adstera.save(adstera.ads.map(item=>item.id===ad.id?{...item,enabled:!item.enabled,updatedAt:new Date().toISOString().slice(0,10)}:item));announce(ad.enabled?'تم تعطيل الكود':'تم تفعيل الكود');}
         catch{announce('تعذر تحديث حالة الكود');}
       };
       const removeAd=(ad:AdsteraAd)=>{
-        confirm(`حذف "${ad.name}" نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`,()=>{
-          deleteAdsteraAd(ad.id);
+        confirm(`حذف "${ad.name}" نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`,async()=>{
+          try{await adstera.save(adstera.ads.filter(item=>item.id!==ad.id));}
+          catch{announce('تعذر حذف الكود من الخادم');return false;}
           setAdDraft(current=>current?.id===ad.id?null:current);
           setAdPreview(current=>current?.id===ad.id?null:current);
           window.scrollTo(0,0);
@@ -307,7 +308,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
               <button type="button" data-testid="button-close-ad-editor" className={soft} onClick={()=>{setAdDraft(null);setAdPreview(null);window.scrollTo(0,0);}}>العودة إلى الأكواد</button>
             </div>
         </section>
-        <form data-testid="form-ad-code-editor" onSubmit={event=>{event.preventDefault();saveDraft();}} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,.8fr)]">
+        <form data-testid="form-ad-code-editor" onSubmit={event=>{event.preventDefault();void saveDraft();}} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,.8fr)]">
           <section className="space-y-4 rounded-2xl border border-[#dce5f3] bg-white p-4 shadow-[0_12px_30px_rgba(18,35,75,.06)] sm:p-5">
             <label className="grid gap-1.5 text-xs font-bold text-slate-600">اسم الكود
               <input required data-testid="input-ad-code-name" aria-label="اسم الكود" value={adDraft.name} onChange={event=>draftChange({name:event.target.value})} placeholder="مثال: موضع Social للحملات" className={editorField}/>
@@ -365,6 +366,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
             <div className="min-w-[120px] rounded-xl border border-white/10 bg-white/[.06] px-3 py-2"><div className="text-[10px] font-bold text-blue-100/65">معطّلة</div><div className="mt-1 font-mono text-lg font-bold text-amber-200">{adstera.ads.filter(ad=>!ad.enabled).length}</div></div>
           </div>
         </section>
+        {!adstera.published&&<section data-testid="notice-ad-codes-unpublished" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold leading-6 text-amber-800">{adstera.ready?'هذه الأكواد لم تُنشر على الخادم بعد. انشرها لتصل إلى كل المستخدمين.':'جارٍ تحميل الأكواد من الخادم…'}</p>{adstera.ready&&<button type="button" data-testid="button-publish-ad-codes" className={primary} onClick={async()=>{try{await adstera.save(adstera.ads);announce('تم نشر الأكواد لكل المستخدمين')}catch{announce('تعذر نشر الأكواد')}}}>نشر الأكواد للمستخدمين</button>}</section>}
         <section className="rounded-2xl border border-[#e6ebf3] bg-white p-3 shadow-[0_5px_18px_rgba(18,35,75,.035)] sm:p-4">
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="relative min-w-0 flex-1"><span className="sr-only">البحث في الأكواد</span><Search className="absolute right-3 top-3 h-4 w-4 text-slate-400"/><input data-testid="input-ad-code-search" aria-label="البحث في الأكواد" value={adQuery} onChange={e=>setAdQuery(e.target.value)} placeholder="ابحث بالاسم أو المعرّف…" className={`${editorField} pe-10`}/></label>
@@ -380,7 +382,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
               <td className={cell}><span className={`inline-flex rounded-lg px-2.5 py-1 text-[11px] font-extrabold ${ad.format==='social'?'bg-blue-50 text-blue-700':'bg-amber-50 text-amber-800'}`} dir="ltr">{ad.format==='social'?'Social':'320 × 50'}</span></td>
               <td className={cell}><span data-testid={`status-ad-code-${ad.id}`}><Badge>{ad.enabled?'مفعّل':'معطّل'}</Badge></span></td>
               <td className={`${cell} text-xs text-slate-500`}>{ad.updatedAt||'—'}</td>
-              <td className={cell}><div className="flex flex-wrap gap-1.5"><button type="button" data-testid={`button-preview-ad-${ad.id}`} aria-label={`معاينة ${ad.name}`} className={`${soft} min-h-9 px-2.5`} onClick={()=>refreshPreview(ad)}><Eye size={14}/>معاينة</button><button type="button" data-testid={`button-edit-ad-${ad.id}`} aria-label={`تعديل ${ad.name}`} className={`${soft} min-h-9 px-2.5`} onClick={()=>startEdit(ad)}><Pencil size={14}/>تعديل</button><button type="button" data-testid={`button-toggle-ad-${ad.id}`} aria-label={`${ad.enabled?'تعطيل':'تفعيل'} ${ad.name}`} className={`${btn} min-h-9 px-2.5 ${ad.enabled?'bg-amber-50 text-amber-800':'bg-emerald-50 text-emerald-800'}`} onClick={()=>toggleAd(ad)}>{ad.enabled?'تعطيل':'تفعيل'}</button><button type="button" data-testid={`button-delete-ad-${ad.id}`} aria-label={`حذف ${ad.name} نهائيًا`} className={`${btn} min-h-9 bg-rose-50 px-2.5 text-rose-700 hover:bg-rose-100`} onClick={()=>removeAd(ad)}><Trash2 size={14}/>حذف</button></div></td>
+              <td className={cell}><div className="flex flex-wrap gap-1.5"><button type="button" data-testid={`button-preview-ad-${ad.id}`} aria-label={`معاينة ${ad.name}`} className={`${soft} min-h-9 px-2.5`} onClick={()=>refreshPreview(ad)}><Eye size={14}/>معاينة</button><button type="button" data-testid={`button-edit-ad-${ad.id}`} aria-label={`تعديل ${ad.name}`} className={`${soft} min-h-9 px-2.5`} onClick={()=>startEdit(ad)}><Pencil size={14}/>تعديل</button><button type="button" data-testid={`button-toggle-ad-${ad.id}`} aria-label={`${ad.enabled?'تعطيل':'تفعيل'} ${ad.name}`} className={`${btn} min-h-9 px-2.5 ${ad.enabled?'bg-amber-50 text-amber-800':'bg-emerald-50 text-emerald-800'}`} onClick={()=>void toggleAd(ad)}>{ad.enabled?'تعطيل':'تفعيل'}</button><button type="button" data-testid={`button-delete-ad-${ad.id}`} aria-label={`حذف ${ad.name} نهائيًا`} className={`${btn} min-h-9 bg-rose-50 px-2.5 text-rose-700 hover:bg-rose-100`} onClick={()=>removeAd(ad)}><Trash2 size={14}/>حذف</button></div></td>
             </tr>))}
       </div>;
    }
