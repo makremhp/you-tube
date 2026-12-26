@@ -5,7 +5,7 @@ import { setRewardAdBusy } from '@/components/social-ad-rotator';
 import { setBrowseTaskActive } from '@/components/page-banner-ad';
 
 type Wheel = { prizes: { amount: number; weight: number }[]; stars: number; spins: number; invited: number; invitesPerSpin: number };
-const COLORS = ['#2457d6', '#0f9f8f', '#7c4ddb', '#d9467a', '#e8771e', '#1b86c9', '#c99312'];
+const COLORS = ['#2457d6', '#0f9f8f', '#7c4ddb', '#d9467a', '#e8771e', '#1b86c9', '#c99312', '#d33a3a'];
 const SPIN_MS = 4000;
 
 // نقطة على الدائرة؛ الزاوية بالدرجات من الأعلى مع عقارب الساعة.
@@ -128,11 +128,10 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
     if (app?.openTelegramLink) app.openTelegramLink(share); else window.open(share, '_blank', 'noopener');
   };
 
-  const slice = 360 / (wheel?.prizes.length || 7);
+  const slice = 360 / (wheel?.prizes.length || 8);
   const Back = isArabic ? ArrowRight : ArrowLeft;
   const per = wheel?.invitesPerSpin || 2;
   const progress = wheel ? wheel.invited % per : 0;
-  const totalWeight = wheel?.prizes.reduce((sum, p) => sum + p.weight, 0) || 1;
 
   return (
     <div dir={isArabic ? 'rtl' : 'ltr'} className="fixed inset-0 z-[80] overflow-y-auto bg-[radial-gradient(circle_at_50%_28%,#1f3274,#11172c_65%)] text-white">
@@ -183,15 +182,6 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
             {t('لف بـ', 'Spin for')} {wheel?.stars ?? 5} <Star size={18} className="fill-[#ffd84d] text-[#ffd84d]" />
           </button>
         </div>
-
-        {wheel && (
-          <section className="w-full text-center">
-            <h2 className="mb-2 text-xs text-blue-100/70">{t('فرص الفوز بكل جائزة', 'Chance of each prize')}</h2>
-            <ul dir="ltr" className="grid grid-cols-4 gap-1.5 text-[11px]">
-              {wheel.prizes.map((p, i) => <li key={i} className="rounded-lg bg-white/[0.06] py-1.5"><b className="block">${p.amount}</b><span className="text-blue-100/60">{Math.round((p.weight / totalWeight) * 1000) / 10}%</span></li>)}
-            </ul>
-          </section>
-        )}
       </div>
     </div>
   );

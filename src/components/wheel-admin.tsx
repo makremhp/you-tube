@@ -31,7 +31,7 @@ export function WheelSettingsPanel({ announce }: { announce: (text: string) => v
         <label>سعر اللفة (نجوم)<input type="number" min="1" className={input} value={v.stars} onChange={(e) => setV({ ...v, stars: e.target.value })} /></label>
         <label>الدعوات لكل لفة<input type="number" min="1" className={input} value={v.invitesPerSpin} onChange={(e) => setV({ ...v, invitesPerSpin: e.target.value })} /></label>
       </div>
-      <p className="my-3 text-xs text-slate-500">الجوائز السبع: المبلغ بالدولار، والوزن (فرصة الظهور بالنسبة لمجموع الأوزان).</p>
+      <p className="my-3 text-xs text-slate-500">الجوائز الثماني: المبلغ بالدولار، والوزن (فرصة الظهور بالنسبة لمجموع الأوزان).</p>
       <div className="space-y-2">
         {v.prizes.map((p, i) => (
           <div key={i} className="grid grid-cols-2 gap-2">
