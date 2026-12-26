@@ -55,6 +55,7 @@ import {
   handleMonetagPostback,
 } from './monetag.js';
 import { getReferrals } from './referrals.js';
+import { createWheelInvoice, getWheel, getWheelSpin, spinFree } from './wheel.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
@@ -212,6 +213,8 @@ export async function dispatch(req, res) {
     if (key === 'user') return getUser(req, res);
     if (key === 'balance') return getBalance(req, res);
     if (key === 'referrals') return getReferrals(req, res);
+    if (key === 'wheel') return getWheel(req, res);
+    if (resource === 'wheel' && segments[1] === 'spin' && segments.length === 3) return getWheelSpin(req, res, readText(segments[2], 64));
     if (key === 'achievements') return getAchievements(req, res);
     if (key === 'ads/progress') return getAdProgress(req, res);
     if (key === 'ads/progress/adstera' || key === 'ads/progress/monetag') return getAdProgress(req, res, segments[2]);
@@ -250,6 +253,8 @@ export async function dispatch(req, res) {
     if (key === 'ads/reward/adstera') return claimAdReward(req, res, 'adstera');
     if (key === 'ads/monetag/session') return createMonetagSession(req, res);
     if (key === 'ads/browse/start') return startAdBrowse(req, res);
+    if (key === 'wheel/spin') return spinFree(req, res);
+    if (key === 'wheel/invoice') return createWheelInvoice(req, res);
     if (resource === 'ads' && segments[1] === 'browse' && segments[3] === 'beat' && segments.length === 4) {
       return beatAdBrowse(req, res, readText(segments[2], 64));
     }

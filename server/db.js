@@ -26,6 +26,17 @@ export function ensureSchema() {
           last_active_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`,
         `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS language TEXT`,
+        `CREATE TABLE IF NOT EXISTS vr_wheel_spins (
+          id TEXT PRIMARY KEY,
+          user_id BIGINT NOT NULL,
+          kind TEXT NOT NULL,
+          free_no INTEGER,
+          prize NUMERIC(18,6),
+          status TEXT NOT NULL,
+          charge_id TEXT UNIQUE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          UNIQUE (user_id, free_no)
+        )`,
         `CREATE TABLE IF NOT EXISTS vr_campaigns (
           id BIGSERIAL PRIMARY KEY,
           owner_id BIGINT NOT NULL REFERENCES vr_users(id),
