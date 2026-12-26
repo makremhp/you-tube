@@ -1,7 +1,7 @@
 import { sql } from './db.js';
 import { HttpError, ok } from './errors.js';
 import { newIdentifier, readMoney, readNonNegativeInteger, readPositiveInteger, readText } from './validation.js';
-import { isAdmin, requireAdmin } from './auth.js';
+import { isAdmin, requireAdmin, telegramRequest } from './auth.js';
 import { MAX_DEPOSIT_AMOUNT, MONETAG_ADS_PER_REWARD, MONETAG_ADS_PER_REWARD_MAX, normalizeDepositSettings, normalizeWithdrawalSettings } from './config.js';
 import { getWithdrawalSettings } from './wallet.js';
 import { referralCommissionCtes } from './referrals.js';
@@ -236,6 +236,23 @@ export async function sendAdminNotification(req, res) {
   });
   await recordAdminAction(admin.id, 'notifications', 'broadcast', `queued:${recipients.length}${image ? ';image' : ''}`);
   ok(res, { targeted: recipients.length, sent: 0, failed: 0, skipped, withImage: Boolean(image), errors: [], queued: true });
+}
+
+// يرسل ملف ads.txt إلى محادثة المشرف نفسه مع البوت (التنزيل من داخل Telegram لا يعمل).
+export async function sendAdCodesFile(req, res) {
+  const admin = await requireAdmin(req);
+  const content = req.body?.content;
+  if (typeof content !== 'string' || !content.trim()) throw new HttpError(400, 'لا توجد أكواد لإرسالها');
+  if (content.length > 1_000_000) throw new HttpError(413, 'حجم الملف أكبر من المسموح');
+  const form = new FormData();
+  form.append('chat_id', String(admin.id));
+  form.append('document', new Blob([content], { type: 'text/plain;charset=utf-8' }), 'ads.txt');
+  const result = await telegramRequest('sendDocument', null, { form });
+  if (!result.ok) {
+    console.error('Ad codes file delivery failed:', result.errorCode, result.description);
+    throw new HttpError(502, 'تعذر إرسال الملف. تأكد أنك ضغطت Start في محادثة البوت ثم حاول مجددًا.');
+  }
+  ok(res, { sent: true });
 }
 
 export async function setMaintenance(req, res) {

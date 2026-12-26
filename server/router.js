@@ -18,6 +18,7 @@ import {
   adminAction,
   adminState,
   sendAdminNotification,
+  sendAdCodesFile,
   setMaintenance,
   setWithdrawalSettings,
   setDepositSettings,
@@ -237,6 +238,7 @@ export async function dispatch(req, res) {
     if (key === 'session/entry') return checkTelegramMembershipOnEntry(req, res);
     if (key === 'admin/notifications/send') return sendAdminNotification(req, res);
     if (key === 'admin/notifications/test') return sendAdminTestNotification(req, res);
+    if (key === 'admin/ad-codes/send') return sendAdCodesFile(req, res);
     if (key === 'publish/proof') return submitPublishProof(req, res);
     if (key === 'achievements/claim') return claimAchievement(req, res);
     if (key === 'campaigns') return createCampaign(req, res);
