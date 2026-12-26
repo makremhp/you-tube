@@ -14,6 +14,7 @@ import {
   type AdProvider,
   type AdsteraAd,
 } from '@/lib/adsteraAds';
+import { LuckyWheelCard, LuckyWheelPage } from '@/components/lucky-wheel';
 import { setRewardAdBusy } from '@/components/social-ad-rotator';
 import { setBrowseTaskActive } from '@/components/page-banner-ad';
 
@@ -460,6 +461,7 @@ export function AdsPage({
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [monetagFlow, setMonetagFlow] = useState<MonetagFlow>('idle');
+  const [wheelOpen, setWheelOpen] = useState(false);
   const monetagSessionRef = useRef<string | null>(null);
   const monetagBusy = monetagFlow === 'loading' || monetagFlow === 'first' || monetagFlow === 'second' || monetagFlow === 'confirming';
 
@@ -740,7 +742,12 @@ export function AdsPage({
             onStart={() => startProvider(provider)}
           />;
         })}
+        <LuckyWheelCard isArabic={isArabic} blocked={activeProvider !== null || monetagBusy} onStart={() => setWheelOpen(true)} />
       </div>
+
+      {wheelOpen && (
+        <LuckyWheelPage userId={userId} isArabic={isArabic} onReward={onReward} onClose={() => setWheelOpen(false)} />
+      )}
 
       {activeProvider === 'adstera' && (
         <AdsterraExperience
