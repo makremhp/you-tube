@@ -504,6 +504,7 @@ const fragmentTranslations: Record<string, string> = {
   'محفظة Binance': 'Binance wallet',
   'رصيد بالدولار': 'Dollar balance',
   'نظام النشر': 'Publishing system',
+  'المتجر': 'Store',
   'أكمل المشاهدة وأضف الأرباح إلى رصيدك.': 'Complete the viewing and add the rewards to your balance.',
   'خيارات الإعلان': 'Campaign options',
   'هذه لمحة سريعة عن أثر إعلاناتك اليوم.': 'Here is a quick look at your campaign impact today.',
