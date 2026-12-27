@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { ensureSchema } from "../../server/db.js";
 import { canPayWheel, settlePaidSpin } from "../../server/wheel.js";
+import { canPayStarsDeposit, settleStarsDeposit } from "../../server/starsDeposits.js";
 
 const bot = (method, body) => fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -14,8 +15,13 @@ async function webhook(request, response) {
   }
   const { pre_checkout_query: checkout, message } = request.body ?? {};
   if (checkout) {
-    let allowed = checkout.invoice_payload.startsWith("vidreward:"); // فواتير الإيداع الحالية
-    if (checkout.invoice_payload.startsWith("wheel:")) {
+    // أي payload آخر (ومنه فواتير vidreward: القديمة) يُرفض قبل الخصم.
+    let allowed = false;
+    if (checkout.invoice_payload.startsWith("dep:")) {
+      await ensureSchema();
+      allowed = checkout.currency === "XTR"
+        && await canPayStarsDeposit(checkout.invoice_payload.slice(4), checkout.from.id, checkout.total_amount);
+    } else if (checkout.invoice_payload.startsWith("wheel:")) {
       await ensureSchema();
       allowed = checkout.currency === "XTR" && checkout.invoice_payload.length > 6
         && await canPayWheel(checkout.invoice_payload.slice(6), checkout.from.id, checkout.total_amount);
@@ -29,6 +35,13 @@ async function webhook(request, response) {
   if (payment?.invoice_payload.startsWith("wheel:")) {
     await ensureSchema();
     const settled = await settlePaidSpin(payment.invoice_payload.slice(6), message.from.id, payment.telegram_payment_charge_id);
+    if (!settled) {
+      await bot("refundStarPayment", { user_id: message.from.id, telegram_payment_charge_id: payment.telegram_payment_charge_id });
+    }
+  }
+  if (payment?.invoice_payload.startsWith("dep:")) {
+    await ensureSchema();
+    const settled = await settleStarsDeposit(payment.invoice_payload.slice(4), message.from.id, payment.total_amount, payment.telegram_payment_charge_id);
     if (!settled) {
       await bot("refundStarPayment", { user_id: message.from.id, telegram_payment_charge_id: payment.telegram_payment_charge_id });
     }
