@@ -1,4 +1,9 @@
+import { apiGet } from '@/lib/api';
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+type TextRule = { from: string; to: string };
+let textRules: TextRule[] = [];
+const applyRules = (text: string) => textRules.reduce((out, rule) => out.split(rule.from).join(rule.to), text);
 
 export type Language = 'ar' | 'en';
 
@@ -969,7 +974,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           ? current
           : originalText.get(textNode) ?? current;
         originalText.set(textNode, source);
-        const translated = translateText(source, language);
+        const translated = applyRules(translateText(source, language));
         lastRenderedText.set(textNode, translated);
         if (translated !== current) textNode.nodeValue = translated;
       });
@@ -985,7 +990,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
             ? current
             : sourceAttributes.get(attribute) ?? current;
           sourceAttributes.set(attribute, source);
-          const translated = translateText(source, language);
+          const translated = applyRules(translateText(source, language));
           renderedAttributes.set(attribute, translated);
           if (translated !== current) element.setAttribute(attribute, translated);
         });
@@ -994,6 +999,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       });
     };
     applyLanguage();
+    // نصوص الإدارة البديلة: تُحمّل ثم تُطبّق على كل نصوص التطبيق.
+    let active = true;
+    apiGet<{ replace: TextRule[] }>('texts').then((data) => {
+      if (!active) return;
+      textRules = data.replace;
+      applyLanguage();
+    }).catch(() => undefined);
     // تُجمع التحديثات المتتالية في تمريرة واحدة لكل إطار.
     let frame = 0;
     const observer = new MutationObserver(() => {
@@ -1003,8 +1015,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         applyLanguage();
       });
     });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder', 'alt'] });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder', 'alt'] });
     return () => {
+      active = false;
       observer.disconnect();
       window.cancelAnimationFrame(frame);
     };
