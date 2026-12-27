@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { ensureSchema } from "../../server/db.js";
 import { canPayWheel, settlePaidSpin } from "../../server/wheel.js";
+import { canPayStore, settleStorePurchase } from "../../server/store.js";
 import { canPayStarsDeposit, settleStarsDeposit } from "../../server/starsDeposits.js";
 
 const bot = (method, body) => fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
@@ -21,6 +22,10 @@ async function webhook(request, response) {
       await ensureSchema();
       allowed = checkout.currency === "XTR"
         && await canPayStarsDeposit(checkout.invoice_payload.slice(4), checkout.from.id, checkout.total_amount);
+    } else if (checkout.invoice_payload.startsWith("store:")) {
+      await ensureSchema();
+      allowed = checkout.currency === "XTR"
+        && await canPayStore(checkout.invoice_payload.slice(6), checkout.from.id, checkout.total_amount);
     } else if (checkout.invoice_payload.startsWith("wheel:")) {
       await ensureSchema();
       allowed = checkout.currency === "XTR" && checkout.invoice_payload.length > 6
@@ -42,6 +47,13 @@ async function webhook(request, response) {
   if (payment?.invoice_payload.startsWith("dep:")) {
     await ensureSchema();
     const settled = await settleStarsDeposit(payment.invoice_payload.slice(4), message.from.id, payment.total_amount, payment.telegram_payment_charge_id);
+    if (!settled) {
+      await bot("refundStarPayment", { user_id: message.from.id, telegram_payment_charge_id: payment.telegram_payment_charge_id });
+    }
+  }
+  if (payment?.invoice_payload.startsWith("store:")) {
+    await ensureSchema();
+    const settled = await settleStorePurchase(payment.invoice_payload.slice(6), message.from.id, payment.total_amount, payment.telegram_payment_charge_id);
     if (!settled) {
       await bot("refundStarPayment", { user_id: message.from.id, telegram_payment_charge_id: payment.telegram_payment_charge_id });
     }
