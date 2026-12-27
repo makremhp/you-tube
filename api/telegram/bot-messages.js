@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { sql, ensureSchema } from "../../server/db.js";
 import { telegramRequest } from "../../server/auth.js";
 import { enqueueJob } from "../../server/notificationJobs.js";
+import { fill, getTexts } from "../../server/texts.js";
 
 const MAX_CAPTION_LENGTH = 1024;
 const IMAGE_DIRECTORY = join(process.cwd(), "api", "telegram", "images");
@@ -857,6 +858,31 @@ function renderTemplate(type, language, values = {}, botUsername = null) {
   };
 }
 
+// النصوص الأصلية مع المتغيرات بين أقواس، لتظهر في لوحة الإدارة.
+export function defaultTexts() {
+  const plain = (s) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  return templates.flatMap((item) => ["ar", "en"].map((lang) => {
+    const values = Object.fromEntries(Object.keys({ ...DEFAULT_SAMPLE, ...item.sample }).map((k) => [k, `{${k}}`]));
+    delete values.deepLinkPayload;
+    return { key: `${item.id}:${lang}`, title: `${item.title[lang]} (${lang})`, text: plain(item.render(lang, values)) };
+  }));
+}
+
+// يستبدل نص الرسالة بنص الإدارة إن وُجد.
+async function customize(rendered) {
+  if (!rendered) return rendered;
+  try {
+    const custom = (await getTexts()).bot[`${rendered.type}:${rendered.language}`];
+    if (!custom) return rendered;
+    const values = { ...rendered.variables };
+    if (rendered.language === "en" && STATUS_EN[values.status]) values.status = STATUS_EN[values.status];
+    return { ...rendered, text: fill(custom, values) };
+  } catch {
+    return rendered;
+  }
+}
+
 // type اختياري: إن وُجدت صورة مخصّصة من لوحة الإدارة لهذا الإشعار تُستخدم بدل الافتراضية.
 async function imageData(file, type) {
   const custom = type ? await getNotificationImageOverride(type) : null;
@@ -886,7 +912,7 @@ export function notificationTypes() {
 export async function previewNotification(type, language = "ar") {
   const item = templateById.get(type);
   if (!item) return null;
-  const rendered = renderTemplate(type, language, sampleValues(item, language), await resolveBotUsername());
+  const rendered = await customize(renderTemplate(type, language, sampleValues(item, language), await resolveBotUsername()));
   if (!rendered) return null;
   const image = await imageData(rendered.imageFile, rendered.type);
   return {
@@ -963,7 +989,7 @@ export async function sendNotification(type, recipientId, values = {}, options =
     );
     const user = users[0];
     if (!user) return { ok: false, reason: "recipient_unavailable" };
-    const rendered = renderTemplate(type, user.language ?? options.language, values, await resolveBotUsername());
+    const rendered = await customize(renderTemplate(type, user.language ?? options.language, values, await resolveBotUsername()));
     const claimed = await sql.query(
       `INSERT INTO vr_notification_deliveries
          (event_key, recipient_id, notification_type, status, attempt_count)
@@ -1003,7 +1029,7 @@ export async function sendNotification(type, recipientId, values = {}, options =
 }
 
 export async function sendNotificationToChat(type, chatId, values = {}, language = "en") {
-  const rendered = renderTemplate(type, language, values, await resolveBotUsername());
+  const rendered = await customize(renderTemplate(type, language, values, await resolveBotUsername()));
   if (!rendered || !/^-?\d{1,20}$/.test(String(chatId ?? "")) || !process.env.TELEGRAM_BOT_TOKEN) {
     return { ok: false, reason: "not_configured" };
   }
@@ -1030,7 +1056,7 @@ async function resolveChannelId(chatId) {
 }
 
 export async function sendAdminChannelNotification(type, chatId, values = {}, eventId) {
-  const rendered = renderTemplate(type, "en", values, await resolveBotUsername());
+  const rendered = await customize(renderTemplate(type, "en", values, await resolveBotUsername()));
   const destination = await resolveChannelId(chatId);
   const eventKey = eventKeyFor(type, eventId);
   if (!rendered || !/^-?\d{1,20}$/.test(destination) || !eventKey || !process.env.TELEGRAM_BOT_TOKEN) {
