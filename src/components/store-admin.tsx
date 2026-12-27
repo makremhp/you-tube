@@ -9,7 +9,7 @@ export function StoreSettingsPanel({ announce }: { announce: (text: string) => v
   const [value, setValue] = useState<Settings | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => { apiGet<Settings>('admin/settings/store').then(setValue).catch((error) => announce(message(error))); }, []);
-  if (!value) return null;
+  if (!value) return <p className="mt-4 rounded-2xl bg-white p-4 text-sm font-bold text-slate-600">جارٍ تحميل المتجر… إن لم يظهر، تأكد من رفع ملفات server.</p>;
   const change = (id: string, patch: Partial<Item>) =>
     setValue({ ...value, items: value.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
   const save = async () => {
