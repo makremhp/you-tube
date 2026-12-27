@@ -34,6 +34,7 @@ import { ViewerView } from '@/pages/ViewerPage';
 import { WithdrawPage } from '@/pages/WithdrawPage';
 import { AdsPage } from '@/pages/AdsPage';
 import { AchievementsPage } from '@/pages/AchievementsPage';
+import { StorePage } from '@/pages/StorePage';
 import { AdminConsole } from '@/pages/AdminConsole';
 
 const WATCH_COMPLETION_RATIO = 0.95;
@@ -856,6 +857,7 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
                        : screen === 'tiktok-task' && mode === 'viewer' && selectedTikTokTask ? <TikTokTaskPage campaign={selectedTikTokTask} proof={taskProofs.find((item) => item.campaignId === selectedTikTokTask.id && item.userId === telegramUser?.id)} onSubmitProof={submitTaskProof} onBack={() => setScreen('tiktok-tasks')} />
                          : screen === 'ads' && mode === 'viewer' ? <AdsPage key={telegramUser?.id ?? 'guest'} userId={telegramUser?.id ?? null} onReward={creditAdReward} onNotify={notify} />
                  : screen === 'publish' && mode === 'viewer' ? <PublishingSystemPage telegramUser={telegramUser} onNotify={notify} />
+                 : screen === 'store' && mode === 'viewer' ? <StorePage telegramUser={telegramUser} onNotify={(text) => notify('warning', text, '')} />
                  : screen === 'achievements' && mode === 'viewer' ? <AchievementsPage onNavigate={(next) => setScreen(next)} onNotify={notify} />
                 : screen === 'watch' && mode === 'viewer' ? <ViewerView videos={taskVideos} onSelect={selectVideo} completedVideoIds={completedVideoIds} browserMode={browserEarningPage} />
                     : <CreatorOverview telegramUser={telegramUser} platformCampaigns={platformCampaigns} videos={videos} onAdd={() => setScreen('add')} onDeposit={() => setScreen('deposit')} />}
