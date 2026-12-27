@@ -1,3 +1,4 @@
+import { frameUrl, useEquippedFrame } from '@/lib/avatarFrame';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -5,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import {
+import { ShoppingBag,
   ArrowDownLeft,
   ImagePlus,
   ArrowUpLeft,
@@ -124,7 +125,9 @@ function getGreetingName(user: TelegramUser | null, fallback = 'زائر') {
 
 function UserAvatar({ user, className = '', size = 36 }: { user: TelegramUser | null; className?: string; size?: number }) {
   const initials = getShortName(user?.first_name).slice(0, 1);
+  const frame = useEquippedFrame();
   return (
+    <span className="relative inline-block shrink-0">
     <div
       className={`grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[#0e2452] text-xs font-bold text-white ring-2 ring-white ${className}`}
       style={{ width: size, height: size }}
@@ -135,6 +138,8 @@ function UserAvatar({ user, className = '', size = 36 }: { user: TelegramUser | 
         <img src={user.photo_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
       ) : initials}
     </div>
+    {user && frame && <img src={frameUrl(frame)} alt="" className="pointer-events-none absolute -inset-[21.4%] h-[142.8%] w-[142.8%] max-w-none" />}
+    </span>
   );
 }
 
@@ -206,7 +211,7 @@ type TransactionStatus = 'تم' | 'قيد المعالجة' | 'تم الإلغا
 type PaymentMethod = 'stars' | 'binance' | 'web3';
 type DepositMethod = 'stars' | 'web3';
 type WithdrawMethod = 'binance' | 'web3';
-type AppScreen = 'overview' | 'campaigns' | 'campaign-detail' | 'watch' | 'publish' | 'achievements' | 'add' | 'deposit' | 'withdraw' | 'deposit-history' | 'withdraw-history' | 'telegram-tasks' | 'tiktok-tasks' | 'tiktok-task' | 'ads' | 'admin-overview' | 'admin-users' | 'admin-banned' | 'admin-deposits' | 'admin-withdrawals' | 'admin-campaigns' | 'admin-proofs' | 'admin-ads' | 'admin-ad-stats' | 'admin-settings' | 'admin-maintenance' | 'admin-notifications' | 'admin-notification-preview' | 'admin-notification-images' | 'admin-suspicious' | 'admin-audit' | 'admin-images';
+type AppScreen = 'overview' | 'campaigns' | 'campaign-detail' | 'watch' | 'publish' | 'achievements' | 'store' | 'add' | 'deposit' | 'withdraw' | 'deposit-history' | 'withdraw-history' | 'telegram-tasks' | 'tiktok-tasks' | 'tiktok-task' | 'ads' | 'admin-overview' | 'admin-users' | 'admin-banned' | 'admin-deposits' | 'admin-withdrawals' | 'admin-campaigns' | 'admin-proofs' | 'admin-ads' | 'admin-ad-stats' | 'admin-settings' | 'admin-maintenance' | 'admin-notifications' | 'admin-notification-preview' | 'admin-notification-images' | 'admin-suspicious' | 'admin-audit' | 'admin-images';
 
 type DepositRecord = {
   id: string;
@@ -474,6 +479,7 @@ function Sidebar({
         { icon: SiTiktok, label: 'مهام TikTok', screen: 'tiktok-tasks' as AppScreen },
         { icon: Megaphone, label: 'Ads', screen: 'ads' as AppScreen },
         { icon: Award, label: 'الإنجازات', screen: 'achievements' as AppScreen },
+        { icon: ShoppingBag, label: 'المتجر', screen: 'store' as AppScreen },
         { icon: Share2, label: 'نظام النشر', screen: 'publish' as AppScreen },
         { icon: WalletCards, label: 'سحب الأرباح', screen: 'withdraw' as AppScreen },
         { icon: History, label: 'سجل السحب', screen: 'withdraw-history' as AppScreen },
@@ -649,7 +655,9 @@ function Header({
                     ? 'مهمة TikTok'
                     : screen === 'ads'
                       ? 'Ads'
-                      : screen === 'achievements'
+                      : screen === 'store'
+        ? 'المتجر'
+      : screen === 'achievements'
                         ? 'الإنجازات'
         : screen === 'publish'
           ? 'نظام النشر'
