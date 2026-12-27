@@ -680,6 +680,9 @@ export async function adminAction(req, res, collection, id) {
     if (!['ناجح', 'فاشل'].includes(status)) throw new HttpError(400, 'Invalid request');
     let depositRows;
     if (status === 'ناجح') {
+      // إيداعات Stars الجديدة يعتمدها الويبهوك فقط بعد دفع فعلي.
+      const automatic = await sql.query(`SELECT 1 FROM vr_deposits WHERE id = $1 AND method = 'stars' AND memo_tag LIKE 'stars:%'`, [id]);
+      if (automatic.length) throw new HttpError(409, 'Stars deposits are confirmed automatically after payment');
       const txId = readText(body.txId, 200);
       if (txId) {
         // معرّف المعاملة الخارجية لا يُعتمد إلا مرة واحدة (الفهرس الفريد في db.js شبكة أمان إضافية).

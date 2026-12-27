@@ -6,9 +6,10 @@ import {
   DEFAULT_WITHDRAWAL_SETTINGS, normalizeWithdrawalSettings,
 } from './config.js';
 import { getAdSettings, getDepositSettings, providerAdConfig } from './settings.js';
-import { newIdentifier, readHttpUrl, readMoney, readPositiveInteger, readText } from './validation.js';
+import { newIdentifier, readMoney, readPositiveInteger, readText } from './validation.js';
 import { sendNotification } from '../api/telegram/bot-messages.js';
 import { referralCommissionCtes } from './referrals.js';
+import { createStarsInvoice, STARS_MEMO_PREFIX } from './starsDeposits.js';
 
 const MAX_PENDING_DEPOSITS = 20;
 // الفاتورة في الواجهة تنتهي بعد 15 دقيقة؛ نمهل المشرف 24 ساعة لمراجعة من دفع متأخرًا ثم نلغي المعلّق.
@@ -206,15 +207,13 @@ export async function createDeposit(req, res) {
   const amount = readMoney(body.amount, minimum, MAX_DEPOSIT_AMOUNT);
   if (!amount) throw new HttpError(400, `Minimum deposit is ${minimum} ${method === 'stars' ? 'USD' : 'USDT'}`);
 
+  const id = newIdentifier('DEP');
   let destination;
   let memoTag;
   if (method === 'stars') {
-    destination = readHttpUrl(body.destination);
-    memoTag = readText(body.memoTag, 200);
-    if (!destination || !memoTag) throw new HttpError(400, 'Invalid request');
-    // الوجهة يعرضها المشرف في لوحة الإدارة؛ لا نقبل إلا رابط فاتورة Telegram حتى لا تُستخدم لروابط خارجية خادعة.
-    const invoiceHost = new URL(destination).hostname.toLowerCase();
-    if (invoiceHost !== 't.me' && invoiceHost !== 'telegram.me') throw new HttpError(400, 'Invalid request');
+    // الرابط والـ memo يولّدهما الخادم؛ أي قيمة يرسلها المتصفح تُتجاهل.
+    memoTag = `${STARS_MEMO_PREFIX}${id}`;
+    destination = await createStarsInvoice(id, amount);
   } else {
     destination = process.env.DEPOSIT_WALLET_ADDRESS;
     if (!destination) throw new HttpError(503, 'Service unavailable');
@@ -228,7 +227,7 @@ export async function createDeposit(req, res) {
      SELECT $1::text, $2::bigint, $3::numeric, $4::text, $5::text, $6::text
      WHERE (SELECT count(*) FROM vr_deposits WHERE user_id = $2::bigint AND status = 'قيد المعالجة') < $7::int
      RETURNING ${HISTORY_COLUMNS}`,
-    [newIdentifier('DEP'), user.id, amount, method, destination, memoTag, MAX_PENDING_DEPOSITS],
+    [id, user.id, amount, method, destination, memoTag, MAX_PENDING_DEPOSITS],
   );
   if (!rows.length) throw new HttpError(429, 'Too many pending deposit requests');
   const deposit = rows[0];
