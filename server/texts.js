@@ -62,8 +62,8 @@ export async function setAdminTexts(req, res) {
     winText: text(body.winText, 1000).trim() || WIN_DEFAULT,
     bot: Object.fromEntries(Object.entries(body.bot ?? {})
       .filter(([key, v]) => /^\w+:(ar|en)$/.test(key) && String(v).trim()).map(([key, v]) => [key, text(v, 3500)])),
-    replace: (Array.isArray(body.replace) ? body.replace : []).slice(0, 100)
-      .map((r) => ({ from: text(r?.from, 300), to: text(r?.to, 300) })).filter((r) => r.from.trim()),
+    replace: (Array.isArray(body.replace) ? body.replace : []).slice(0, 2000)
+      .map((r) => ({ from: text(r?.from, 600), to: text(r?.to, 600) })).filter((r) => r.from.trim()),
   };
   await sql.query(
     `INSERT INTO vr_platform_settings (key, value, updated_at) VALUES ('texts', $1::jsonb, now())
