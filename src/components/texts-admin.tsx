@@ -50,7 +50,7 @@ export function TextsPanel({ announce }: { announce: (text: string) => void }) {
         </>
       )}
 
-      <p>إشعارات داخل التطبيق: انسخ النص القديم (أو جزءًا منه) واكتب الجديد.</p>
+      <p>نصوص التطبيق (إشعارات، أزرار، رسائل التحميل): اكتب النص القديم كما يظهر تمامًا ثم الجديد. إن كان فيه رقم متغير فاستبدل الجزء الثابت فقط.</p>
       {v.replace.map((r, n) => (
         <div key={n} className="flex gap-2">
           <input aria-label="النص القديم" placeholder="القديم" className={input} value={r.from} onChange={(e) => setRow(n, 'from', e.target.value)} />
