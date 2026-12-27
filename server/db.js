@@ -39,6 +39,17 @@ export function ensureSchema() {
           UNIQUE (user_id, free_no)
         )`,
         `ALTER TABLE vr_wheel_spins ADD COLUMN IF NOT EXISTS price_stars INTEGER`,
+        `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS avatar_frame TEXT`,
+        `CREATE TABLE IF NOT EXISTS vr_store_purchases (
+          id TEXT PRIMARY KEY,
+          user_id BIGINT NOT NULL,
+          item_id TEXT NOT NULL,
+          price_stars INTEGER NOT NULL,
+          status TEXT NOT NULL,
+          charge_id TEXT UNIQUE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        `CREATE UNIQUE INDEX IF NOT EXISTS vr_store_owned_unique ON vr_store_purchases (user_id, item_id) WHERE status = 'paid'`,
         `CREATE TABLE IF NOT EXISTS vr_campaigns (
           id BIGSERIAL PRIMARY KEY,
           owner_id BIGINT NOT NULL REFERENCES vr_users(id),

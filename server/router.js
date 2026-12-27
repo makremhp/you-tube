@@ -57,6 +57,7 @@ import {
 import { getReferrals } from './referrals.js';
 import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
+import { createStoreInvoice, equipFrame, getStore, getStoreSettings, setStoreSettings } from './store.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
@@ -215,6 +216,8 @@ export async function dispatch(req, res) {
     if (key === 'balance') return getBalance(req, res);
     if (key === 'referrals') return getReferrals(req, res);
     if (key === 'wheel') return getWheel(req, res);
+    if (key === 'store') return getStore(req, res);
+    if (key === 'admin/settings/store') return getStoreSettings(req, res);
     if (key === 'texts') return getPublicTexts(req, res);
     if (key === 'admin/texts') return getAdminTexts(req, res);
     if (resource === 'wheel' && segments[1] === 'spin' && segments.length === 3) return getWheelSpin(req, res, readText(segments[2], 64));
@@ -260,6 +263,8 @@ export async function dispatch(req, res) {
     if (key === 'wheel/spin') return spinFree(req, res);
     if (key === 'admin/wheel/spins') return grantWheelSpins(req, res);
     if (key === 'wheel/invoice') return createWheelInvoice(req, res);
+    if (key === 'store/invoice') return createStoreInvoice(req, res);
+    if (key === 'store/equip') return equipFrame(req, res);
     if (resource === 'ads' && segments[1] === 'browse' && segments[3] === 'beat' && segments.length === 4) {
       return beatAdBrowse(req, res, readText(segments[2], 64));
     }
@@ -279,6 +284,7 @@ export async function dispatch(req, res) {
   if (method === 'PATCH') {
     if (key === 'admin/settings/maintenance') return setMaintenance(req, res);
     if (key === 'admin/settings/wheel') return setWheelSettings(req, res);
+    if (key === 'admin/settings/store') return setStoreSettings(req, res);
     if (key === 'admin/texts') return setAdminTexts(req, res);
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
