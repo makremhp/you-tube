@@ -150,15 +150,9 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
     }
   };
 
-  // استبدالات نصوص الإشعارات المضبوطة من لوحة الإدارة.
-  const textRulesRef = useRef<{ from: string; to: string }[]>([]);
-  useEffect(() => {
-    apiGet<{ replace: { from: string; to: string }[] }>('texts').then((data) => { textRulesRef.current = data.replace; }).catch(() => undefined);
-  }, []);
   const notify = useCallback((tone: ToastTone, title: string, message: string) => {
     const id = ++toastSequenceRef.current;
-    const apply = (text: string) => textRulesRef.current.reduce((out, rule) => out.split(rule.from).join(rule.to), text);
-    setToasts((current) => [...current.slice(-3), { id, tone, title: apply(title), message: apply(message) }]);
+    setToasts((current) => [...current.slice(-3), { id, tone, title, message }]);
     window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), 6000);
   }, []);
 
