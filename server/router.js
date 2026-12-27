@@ -55,6 +55,7 @@ import {
   handleMonetagPostback,
 } from './monetag.js';
 import { getReferrals } from './referrals.js';
+import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
@@ -214,6 +215,8 @@ export async function dispatch(req, res) {
     if (key === 'balance') return getBalance(req, res);
     if (key === 'referrals') return getReferrals(req, res);
     if (key === 'wheel') return getWheel(req, res);
+    if (key === 'texts') return getPublicTexts(req, res);
+    if (key === 'admin/texts') return getAdminTexts(req, res);
     if (resource === 'wheel' && segments[1] === 'spin' && segments.length === 3) return getWheelSpin(req, res, readText(segments[2], 64));
     if (key === 'achievements') return getAchievements(req, res);
     if (key === 'ads/progress') return getAdProgress(req, res);
@@ -276,6 +279,7 @@ export async function dispatch(req, res) {
   if (method === 'PATCH') {
     if (key === 'admin/settings/maintenance') return setMaintenance(req, res);
     if (key === 'admin/settings/wheel') return setWheelSettings(req, res);
+    if (key === 'admin/texts') return setAdminTexts(req, res);
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
     if (key === 'admin/settings/ads') return setAdSettings(req, res);

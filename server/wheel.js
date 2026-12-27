@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { sql } from './db.js';
 import { HttpError, ok } from './errors.js';
 import { requireAdmin, requireUser } from './auth.js';
+import { announceWin } from './texts.js';
 
 // القيم الافتراضية؛ تُعدّل من لوحة الإدارة وتُحفظ في vr_platform_settings (key = 'wheel').
 const DEFAULTS = {
@@ -122,6 +123,7 @@ export async function spinFree(req, res) {
       [randomUUID(), user.id, prize],
     );
   if (!rows.length) throw new HttpError(409, 'No spins available');
+  await announceWin(user.id, prize);
   ok(res, { prize, spins: state.spins - 1 });
 }
 
@@ -161,6 +163,7 @@ export async function canPayWheel(spinId, userId, amount) {
 
 // تُستدعى من الويبهوك فقط بعد تأكيد Telegram للدفع. تعيد false إذا وجب رد النجوم.
 export async function settlePaidSpin(spinId, userId, chargeId) {
+  const prize = drawPrize((await getSettings()).prizes);
   const rows = await sql.query(
     `WITH spin AS (
        UPDATE vr_wheel_spins SET status = 'done', prize = $3, charge_id = $4
@@ -168,9 +171,12 @@ export async function settlePaidSpin(spinId, userId, chargeId) {
      )
      UPDATE vr_users SET earned_balance = earned_balance + spin.prize FROM spin
      WHERE vr_users.id = spin.user_id RETURNING vr_users.id`,
-    [spinId, userId, drawPrize((await getSettings()).prizes), chargeId],
+    [spinId, userId, prize, chargeId],
   );
-  if (rows.length) return true;
+  if (rows.length) {
+    await announceWin(userId, prize);
+    return true;
+  }
   const same = await sql.query(`SELECT 1 FROM vr_wheel_spins WHERE charge_id = $1`, [chargeId]);
   return same.length > 0; // إعادة إرسال نفس التحديث
 }
