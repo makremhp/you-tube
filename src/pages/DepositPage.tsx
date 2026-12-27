@@ -68,36 +68,10 @@ export function DepositPage({
     setError('');
     const createdAt = Date.now();
     let destination = '';
-    let stars: number | undefined;
     let paymentPayload = '';
-    if (method === 'stars') {
-      try {
-        const response = await fetch(`${import.meta.env.BASE_URL}api/telegram/stars/invoice`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-telegram-init-data': window.Telegram?.WebApp?.initData ?? '' },
-          body: JSON.stringify({ amountUsd: numericAmount }),
-        });
-        const data = await response.json() as { invoiceUrl?: string; amountUsd?: number; stars?: number; payload?: string; message?: string };
-        if (!response.ok || !data.invoiceUrl || !data.amountUsd || !data.stars) {
-          throw new Error(data.message || t('تعذر إنشاء فاتورة Stars.'));
-        }
-        destination = data.invoiceUrl;
-        stars = data.stars;
-        paymentPayload = data.payload || '';
-      } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : t('تعذر إنشاء فاتورة Stars.'));
-        setIsCreatingInvoice(false);
-        return;
-      }
-    }
     let transactionId = '';
     try {
-      const saved = await apiPost<ApiHistoryRecordRow>('deposits', {
-        amount: numericAmount,
-        method,
-        destination,
-        memoTag: paymentPayload,
-      });
+      const saved = await apiPost<ApiHistoryRecordRow>('deposits', { amount: numericAmount, method });
       transactionId = saved.id;
       destination = saved.destination;
       paymentPayload = saved.memoTag;
@@ -106,6 +80,7 @@ export function DepositPage({
       setIsCreatingInvoice(false);
       return;
     }
+    const stars = method === 'stars' ? Math.round(numericAmount * 100) : undefined;
     const nextInvoice = {
       id: transactionId,
       amount: numericAmount,
