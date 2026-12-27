@@ -76,7 +76,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
   const shown = selected ?? store.equipped;
 
   return (
-    <section dir={ar ? 'rtl' : 'ltr'} className="mx-auto max-w-md rounded-3xl bg-[#07070a] p-3 text-[#f4efe2]">
+    <section dir={ar ? 'rtl' : 'ltr'} className="mx-auto mb-28 max-w-md rounded-3xl bg-[#07070a] p-3 text-[#f4efe2] lg:mb-6">
       <div className="rounded-2xl border border-[#e9c36a33] bg-white/5 p-3 text-center">
         <div className="mx-auto w-44"><Preview photo={telegramUser?.photo_url} frame={shown} /></div>
         <b>{telegramUser?.first_name}</b>
