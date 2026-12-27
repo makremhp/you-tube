@@ -1,4 +1,4 @@
-import { frameUrl, useEquippedFrame } from '@/lib/avatarFrame';
+import { useEquippedFrame } from '@/lib/avatarFrame';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -138,7 +138,7 @@ function UserAvatar({ user, className = '', size = 36 }: { user: TelegramUser | 
         <img src={user.photo_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
       ) : initials}
     </div>
-    {user && frame && <img src={frameUrl(frame)} alt="" className="pointer-events-none absolute -inset-[21.4%] h-[142.8%] w-[142.8%] max-w-none" />}
+    {user && frame && <img src={frame} alt="" className="pointer-events-none absolute -inset-[21.4%] h-[142.8%] w-[142.8%] max-w-none" />}
     </span>
   );
 }
