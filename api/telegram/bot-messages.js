@@ -873,7 +873,9 @@ export function defaultTexts() {
 async function customize(rendered) {
   if (!rendered) return rendered;
   try {
-    const custom = (await getTexts()).bot[`${rendered.type}:${rendered.language}`];
+    const { bot } = await getTexts();
+    // بدون تعديل بلغة المستلم يُرسل تعديل النسخة العربية.
+    const custom = bot[`${rendered.type}:${rendered.language}`] || bot[`${rendered.type}:ar`];
     if (!custom) return rendered;
     const values = { ...rendered.variables };
     if (rendered.language === "en" && STATUS_EN[values.status]) values.status = STATUS_EN[values.status];
