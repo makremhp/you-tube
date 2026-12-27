@@ -24,6 +24,15 @@ function applyRules(text: string): string {
 
 export type Language = 'ar' | 'en';
 
+// نصوص الإدارة تظهر لكل اللاعبين: إن لم يوجد تعديل بلغة اللاعب يُستخدم تعديل النص العربي.
+function localize(source: string, language: Language): string {
+  const translated = translateText(source, language);
+  const custom = applyRules(translated);
+  if (custom !== translated || language === 'ar') return custom;
+  const fromArabic = applyRules(source);
+  return fromArabic !== source ? fromArabic : translated;
+}
+
 const LANGUAGE_STORAGE_KEY = 'vidreward-language';
 
 function getSavedLanguage(): Language | null {
@@ -992,7 +1001,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           ? current
           : originalText.get(textNode) ?? current;
         originalText.set(textNode, source);
-        const translated = applyRules(translateText(source, language));
+        const translated = localize(source, language);
         lastRenderedText.set(textNode, translated);
         if (translated !== current) textNode.nodeValue = translated;
       });
@@ -1008,7 +1017,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
             ? current
             : sourceAttributes.get(attribute) ?? current;
           sourceAttributes.set(attribute, source);
-          const translated = applyRules(translateText(source, language));
+          const translated = localize(source, language);
           renderedAttributes.set(attribute, translated);
           if (translated !== current) element.setAttribute(attribute, translated);
         });
