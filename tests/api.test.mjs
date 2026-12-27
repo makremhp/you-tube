@@ -1,6 +1,6 @@
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { makeRes,
   BOT_TOKEN, balanceOf, call, ensureUser, installFetchStub, makeUser, nonce, setBalances, signInitData, sqlRows,
 } from './helpers.mjs';
 
@@ -199,13 +199,31 @@ describe('الرصيد والمعاملات المالية', () => {
     assert.equal((await balanceOf(user.id)).advertiser, 6, 'العكس يحدث مرة واحدة فقط');
   });
 
-  test('إيداع Stars يقبل رابط فاتورة Telegram فقط', async () => {
+  test('إيداع Stars: الخادم ينشئ الفاتورة والويبهوك يعتمدها مرة واحدة', async () => {
     const user = newUser();
     await ensureUser(user);
-    const bad = await call({ method: 'POST', path: 'deposits', user, body: { method: 'stars', amount: 2, destination: 'https://evil.example/pay', memoTag: 'vidreward:1:2.00:1' } });
-    assert.equal(bad.statusCode, 400);
-    const good = await call({ method: 'POST', path: 'deposits', user, body: { method: 'stars', amount: 2, destination: 'https://t.me/$abcDEF123', memoTag: 'vidreward:1:2.00:1' } });
-    assert.equal(good.statusCode, 201);
+    const created = await call({ method: 'POST', path: 'deposits', user, body: { method: 'stars', amount: 2, destination: 'https://evil.example/pay' } });
+    assert.equal(created.statusCode, 201);
+    const { id, destination } = created.body.data;
+    assert.equal(destination, 'https://t.me/$testInvoice');
+
+    await resetLimits();
+    const approve = await call({ method: 'PATCH', path: `admin/deposits/${id}`, user: ADMIN, body: { status: 'ناجح' } });
+    assert.equal(approve.statusCode, 409, 'لا اعتماد يدوي لـ Stars');
+
+    const { default: webhook } = await import('../api/telegram/index.js');
+    const pay = async (total) => {
+      const res = makeRes();
+      await webhook({
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'test-webhook-secret' },
+        body: { message: { from: { id: user.id }, successful_payment: { invoice_payload: `dep:${id}`, total_amount: total, telegram_payment_charge_id: `charge-${id}` } } },
+      }, res);
+      assert.equal(res.statusCode, 200);
+    };
+    await pay(200);
+    await pay(200);
+    assert.equal((await balanceOf(user.id)).advertiser, 2);
   });
 
   test('الحد الأدنى للإيداع تحدده الإدارة ويفرضه الخادم لكل طريقة', async () => {

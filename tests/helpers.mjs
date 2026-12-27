@@ -91,6 +91,7 @@ export function installFetchStub(handlers = {}) {
       const method = url.split('/').pop();
       const payload = init?.body ? JSON.parse(init.body) : {};
       let result = true;
+      if (method === 'createInvoiceLink') result = 'https://t.me/$testInvoice';
       if (method === 'getMe') result = { id: 777, username: 'test_bot' };
       if (method === 'getChatMember') result = { status: payload.user_id === 777 ? 'administrator' : (handlers.memberStatus ?? 'member') };
       return new Response(JSON.stringify({ ok: true, result }), { status: 200, headers: { 'content-type': 'application/json' } });

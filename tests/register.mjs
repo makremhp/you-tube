@@ -8,6 +8,7 @@ process.env.TELEGRAM_BOT_TOKEN = '123456:TEST_TOKEN_NOT_REAL';
 process.env.NEON_DATABASE_URL = 'postgres://stub-for-tests';
 process.env.ADMIN_TELEGRAM_IDS = '9001';
 process.env.SECURITY_HASH_SECRET = 'test-only-security-secret';
+process.env.TELEGRAM_WEBHOOK_SECRET = 'test-webhook-secret';
 process.env.CRON_SECRET = 'test-cron-secret';
 process.env.DEPOSIT_WALLET_ADDRESS = 'TTestWalletAddressForTestsOnly000000000';
 process.env.VPN_PROTECTION = 'off';
