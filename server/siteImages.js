@@ -31,7 +31,7 @@ function sniffMime(bytes) {
   return null;
 }
 
-function readImage(value) {
+export function readImage(value) {
   if (typeof value !== 'string') throw new HttpError(400, 'صيغة الصورة غير صالحة');
   const match = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(value.trim());
   if (!match) throw new HttpError(400, 'الصورة يجب أن تكون بصيغة JPG أو PNG أو WEBP');

@@ -57,7 +57,7 @@ import {
 import { getReferrals } from './referrals.js';
 import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
-import { createStoreInvoice, equipFrame, getStore, getStoreSettings, setStoreSettings } from './store.js';
+import { createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreSettings } from './store.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
@@ -134,6 +134,11 @@ export async function dispatch(req, res) {
   // صورة الإشعار (المخصّصة أو الافتراضية) عامة لتُعرض عبر <img> في لوحة الإدارة دون ترويسات.
   if (method === 'GET' && resource === 'notification-image' && segments.length === 2) {
     await serveNotificationImage(req, res, segments[1], query.get('v'));
+    return;
+  }
+
+  if (method === 'GET' && resource === 'frame-image' && segments.length === 2) {
+    await serveFrameImage(res, segments[1]);
     return;
   }
 
@@ -285,6 +290,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/maintenance') return setMaintenance(req, res);
     if (key === 'admin/settings/wheel') return setWheelSettings(req, res);
     if (key === 'admin/settings/store') return setStoreSettings(req, res);
+    if (key === 'admin/settings/frame-image') return setFrameImage(req, res);
     if (key === 'admin/texts') return setAdminTexts(req, res);
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
