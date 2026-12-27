@@ -8,6 +8,35 @@ type Wheel = { prizes: { amount: number; weight: number }[]; stars: number; spin
 const COLORS = ['#2457d6', '#0f9f8f', '#7c4ddb', '#d9467a', '#e8771e', '#1b86c9', '#c99312', '#d33a3a'];
 const SPIN_MS = 4000;
 
+// Web Audio: يُفتح الصوت عند ضغطة المستخدم، فيعمل لاحقًا حتى بعد انتظار الدفع.
+let audio: AudioContext | null = null;
+const buffers: Partial<Record<'spin' | 'win', Promise<AudioBuffer | null>>> = {};
+function loadSound(name: 'spin' | 'win') {
+  if (!audio) audio = new AudioContext();
+  const ctx = audio;
+  return (buffers[name] ??= fetch(`${import.meta.env.BASE_URL}sounds/wheel-${name}.mp3`)
+    .then((r) => r.arrayBuffer()).then((data) => ctx.decodeAudioData(data)).catch(() => null));
+}
+function unlockSounds() {
+  try { void loadSound('spin'); void loadSound('win'); void audio?.resume(); } catch { /* الصوت اختياري */ }
+}
+// تعيد دالة لإيقاف الصوت. صوت الدوران يتكرر حتى تتوقف العجلة.
+function playSound(name: 'spin' | 'win', loop = false) {
+  let source: AudioBufferSourceNode | null = null;
+  let stopped = false;
+  try {
+    void loadSound(name).then((buffer) => {
+      if (stopped || !buffer || !audio) return;
+      source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.loop = loop;
+      source.connect(audio.destination);
+      source.start();
+    });
+  } catch { /* الصوت اختياري */ }
+  return () => { stopped = true; try { source?.stop(); } catch { /* توقف مسبقًا */ } };
+}
+
 // نقطة على الدائرة؛ الزاوية بالدرجات من الأعلى مع عقارب الساعة.
 const at = (deg: number, r: number) => `${150 + r * Math.sin((deg * Math.PI) / 180)} ${150 - r * Math.cos((deg * Math.PI) / 180)}`;
 
@@ -62,6 +91,7 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
   const [note, setNote] = useState('');
   const [won, setWon] = useState<number | null>(null);
   const alive = useRef(true);
+  const stopSpin = useRef<() => void>(() => undefined);
   const load = () => apiGet<Wheel>('wheel').then(setWheel).catch(() => setNote(t('تعذر تحميل العجلة. أغلق الصفحة وحاول مجددًا.', 'Could not load the wheel. Close and retry.')));
 
   useEffect(() => {
@@ -69,14 +99,18 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
     setBrowseTaskActive(true);
     setRewardAdBusy(true);
     void load();
-    return () => { alive.current = false; setBrowseTaskActive(false); setRewardAdBusy(false); };
+    return () => { alive.current = false; stopSpin.current(); setBrowseTaskActive(false); setRewardAdBusy(false); };
   }, []);
 
   const animate = (prize: number) => {
     const index = Math.max(0, wheel!.prizes.findIndex((p) => p.amount === prize));
     const target = 360 - (index + 0.5) * (360 / wheel!.prizes.length);
     setRotation((r) => r + 360 * 6 + ((target - (r % 360) + 360) % 360));
+    stopSpin.current = playSound('spin', true);
     window.setTimeout(() => {
+      stopSpin.current();
+      if (!alive.current) return;
+      playSound('win');
       setBusy(false);
       setWon(prize);
       void onReward(prize, t('مبروك!', 'Congratulations!'), t(`أُضيفت ${prize}$ إلى رصيدك.`, `$${prize} was added to your balance.`));
@@ -85,7 +119,7 @@ export function LuckyWheelPage({ userId, isArabic, onReward, onClose }: {
   };
 
   const fail = (message: string) => { setNote(message); setBusy(false); };
-  const start = () => { setBusy(true); setNote(''); setWon(null); };
+  const start = () => { unlockSounds(); setBusy(true); setNote(''); setWon(null); };
 
   const spinFree = async () => {
     start();
