@@ -3,7 +3,24 @@ import { createContext, createElement, useCallback, useContext, useEffect, useMe
 
 type TextRule = { from: string; to: string };
 let textRules: TextRule[] = [];
-const applyRules = (text: string) => textRules.reduce((out, rule) => out.split(rule.from).join(rule.to), text);
+// مطابقة النص كاملًا (بعد حذف الفراغات الطرفية)؛ {1} و {2} تمثل القيم المتغيرة.
+function applyRules(text: string): string {
+  const core = text.trim();
+  if (!core) return text;
+  const flat = core.replace(/\s+/g, ' ');
+  for (const rule of textRules) {
+    if (rule.from === flat) return text.replace(core, () => rule.to);
+    if (!/\{\d+\}/.test(rule.from)) continue;
+    const keys: string[] = [];
+    const pattern = rule.from.split(/(\{\d+\})/).map((part) => {
+      if (/^\{\d+\}$/.test(part)) { keys.push(part); return '(.*?)'; }
+      return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('');
+    const match = flat.match(new RegExp(`^${pattern}$`));
+    if (match) return text.replace(core, () => keys.reduce((out, key, i) => out.split(key).join(match[i + 1]), rule.to));
+  }
+  return text;
+}
 
 export type Language = 'ar' | 'en';
 
