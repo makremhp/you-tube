@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from '@/lib/api';
 
-export const frameUrl = (id: string) => `${import.meta.env.BASE_URL}assets/frames/${id}.webp`;
+// v = إصدار الصورة المرفوعة من الإدارة؛ بدونه تُستخدم الصورة الأصلية.
+export const frameUrl = (id: string, v?: string | null) => (v
+  ? `${import.meta.env.BASE_URL}api/frame-image/${id}?v=${v}`
+  : `${import.meta.env.BASE_URL}assets/frames/${id}.${id === 'admin' ? 'svg' : 'webp'}`);
 
 let current: string | null = null;
 let loaded = false;
@@ -20,7 +23,8 @@ export function useEquippedFrame() {
     setFrame(current);
     if (!loaded && window.Telegram?.WebApp?.initData) {
       loaded = true;
-      apiGet<{ equipped: string | null }>('store').then((data) => setEquippedFrame(data.equipped)).catch(() => { loaded = false; });
+      apiGet<{ equipped: string | null; equippedVersion: string | null }>('store')
+        .then((data) => setEquippedFrame(data.equipped && frameUrl(data.equipped, data.equippedVersion))).catch(() => { loaded = false; });
     }
     return () => { listeners.delete(setFrame); };
   }, []);
