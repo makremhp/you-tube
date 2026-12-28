@@ -50,6 +50,13 @@ export function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`,
         `CREATE UNIQUE INDEX IF NOT EXISTS vr_store_owned_unique ON vr_store_purchases (user_id, item_id) WHERE status = 'paid'`,
+        `CREATE TABLE IF NOT EXISTS vr_chat_messages (
+          id BIGSERIAL PRIMARY KEY,
+          user_id BIGINT NOT NULL,
+          text TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        `CREATE INDEX IF NOT EXISTS vr_chat_user_time ON vr_chat_messages (user_id, created_at DESC)`,
         `CREATE TABLE IF NOT EXISTS vr_campaigns (
           id BIGSERIAL PRIMARY KEY,
           owner_id BIGINT NOT NULL REFERENCES vr_users(id),
