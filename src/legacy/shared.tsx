@@ -1,3 +1,4 @@
+import { ChatPage } from '@/pages/ChatPage';
 import { useEquippedFrame } from '@/lib/avatarFrame';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { ShoppingBag,
+import { MessageCircle, ShoppingBag,
   ArrowDownLeft,
   ImagePlus,
   ArrowUpLeft,
@@ -664,12 +665,18 @@ function Header({
           ? 'نظام النشر'
             : mode === 'admin' ? 'الإدارة' : mode === 'creator' ? 'نظرة عامة' : 'شاهد واربح';
 
+  const [chatOpen, setChatOpen] = useState(false);
+
   return (
     <header className="flex items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 py-4 backdrop-blur md:px-8 lg:px-10">
       <div className="flex items-center gap-3">
         <IconButton label="فتح القائمة" onClick={onMenu} className="lg:hidden">
           <Menu className="h-5 w-5" />
         </IconButton>
+        <IconButton label="المحادثة" onClick={() => setChatOpen(true)}>
+          <MessageCircle className="h-5 w-5" />
+        </IconButton>
+        {chatOpen && <ChatPage onClose={() => setChatOpen(false)} />}
         <div className="hidden items-center gap-2 text-sm text-slate-400 sm:flex">
           <span>الرئيسية</span>
           <ChevronLeft className="h-3.5 w-3.5" />
