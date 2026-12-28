@@ -17,6 +17,14 @@ const CATALOG = [
   ['blade', 'الفولاذ', 'Iron blade', 2], ['flame', 'اللهب', 'Inferno', 2], ['sakura', 'الساكورا', 'Sakura', 2],
   ['butterfly', 'الفراشة الوردية', 'Rose butterfly', 2], ['pearls', 'لؤلؤ وفيونكة', 'Pearl bow', 2], ['aura', 'الهالة', 'Aura', 1],
 ];
+// إطارات الرسائل: المعرّف يبدأ بـ bubble- حتى لا يتعارض مع إطارات الصورة (royal و sakura موجودان في النوعين).
+// الصور في public/assets/bubbles ومقاسات قصّها في src/components/bubble-frame.tsx.
+const BUBBLE = 'bubble-';
+const BUBBLES = [
+  ['royal', 'الملكي', 'Royal', 3], ['pirate', 'القراصنة', 'Pirate', 3],
+  ['sakura', 'الساكورا', 'Sakura', 3], ['hiphop', 'الهيب هوب', 'Hip hop', 3],
+];
+const isBubble = (id) => String(id).startsWith(BUBBLE);
 const validPrice = (price) => Number.isInteger(price) && price >= 1 && price <= MAX_STORE_PRICE;
 
 async function loadItems() {
@@ -29,9 +37,11 @@ async function loadItems() {
   const entries = [
     ...CATALOG.map(([id, name, nameEn, price]) => ({ id, name, nameEn, price })),
     ...(read('store_custom') ?? []).map((item) => ({ ...item, nameEn: item.name, custom: true })),
+    ...BUBBLES.map(([id, name, nameEn, price]) => ({ id: `${BUBBLE}${id}`, name, nameEn, price })),
   ];
   return entries.map(({ price, ...item }) => ({
     ...item,
+    type: isBubble(item.id) ? 'bubble' : 'avatar',
     price: validPrice(saved[item.id]?.price) ? saved[item.id].price : price,
     active: saved[item.id]?.active !== false,
   }));
@@ -53,17 +63,20 @@ export async function getStore(req, res) {
   const user = await requireUser(req);
   const adminId = String(process.env.ADMIN_TELEGRAM_IDS ?? '').split(',')[0].trim();
   const [items, owned, rows, versions, admins] = await Promise.all([
-    loadItems(), ownedIds(user.id), sql.query(`SELECT avatar_frame FROM vr_users WHERE id = $1`, [user.id]), imageVersions(),
+    loadItems(), ownedIds(user.id), sql.query(`SELECT avatar_frame, bubble_frame FROM vr_users WHERE id = $1`, [user.id]), imageVersions(),
     /^\d+$/.test(adminId) ? sql.query(`SELECT photo_url FROM vr_users WHERE id = $1`, [adminId]) : [],
   ]);
   const equipped = rows[0]?.avatar_frame ?? null;
+  const visible = items.filter((item) => item.active || owned.has(item.id)).map((item) => ({ ...item, owned: owned.has(item.id) }));
   ok(res, {
     items: [
       { id: ADMIN_FRAME, name: 'إطار الأدمن', nameEn: 'Admin frame', exclusive: true, owned: owned.has(ADMIN_FRAME), photo: admins[0]?.photo_url ?? null },
-      ...items.filter((item) => item.active || owned.has(item.id)).map((item) => ({ ...item, owned: owned.has(item.id) })),
+      ...visible.filter((item) => item.type === 'avatar'),
     ].map((item) => ({ ...item, v: versions.get(item.id) ?? null })),
     equipped,
     equippedVersion: versions.get(equipped) ?? null,
+    bubbles: visible.filter((item) => item.type === 'bubble'),
+    equippedBubble: rows[0]?.bubble_frame ?? null,
   });
 }
 
@@ -89,7 +102,9 @@ export async function createStoreInvoice(req, res) {
     );
   }
   const result = await telegramRequest('createInvoiceLink', {
-    title: `إطار ${item.name}`, description: 'إطار لصورة البروفايل في VidReward', payload: `store:${id}`,
+    title: `إطار ${item.name}`,
+    description: item.type === 'bubble' ? 'إطار لرسائلك في محادثة VidReward' : 'إطار لصورة البروفايل في VidReward',
+    payload: `store:${id}`,
     currency: 'XTR', prices: [{ label: item.name, amount: item.price }],
   });
   if (!result.ok || typeof result.result !== 'string') throw new HttpError(502, 'Could not create the invoice');
@@ -100,7 +115,9 @@ export async function equipFrame(req, res) {
   const user = await requireUser(req);
   const itemId = req.body?.itemId === null ? null : readText(req.body?.itemId, 32);
   if (itemId !== null && !(await ownedIds(user.id)).has(itemId)) throw new HttpError(403, 'Not owned');
-  await sql.query(`UPDATE vr_users SET avatar_frame = $2 WHERE id = $1`, [user.id, itemId]);
+  // عند الإزالة (itemId = null) يحدد type أيّ الإطارين يُزال.
+  const bubble = itemId === null ? req.body?.type === 'bubble' : isBubble(itemId);
+  await sql.query(`UPDATE vr_users SET ${bubble ? 'bubble_frame' : 'avatar_frame'} = $2 WHERE id = $1`, [user.id, itemId]);
   ok(res, { equipped: itemId });
 }
 
@@ -121,7 +138,10 @@ export async function settleStorePurchase(id, userId, stars, chargeId) {
          UPDATE vr_store_purchases p SET status = 'paid', charge_id = $4 WHERE ${UNPAID}
          RETURNING p.user_id, p.item_id
        )
-       UPDATE vr_users SET avatar_frame = paid.item_id FROM paid WHERE vr_users.id = paid.user_id RETURNING vr_users.id`,
+       UPDATE vr_users SET
+         avatar_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN avatar_frame ELSE paid.item_id END,
+         bubble_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN paid.item_id ELSE bubble_frame END
+       FROM paid WHERE vr_users.id = paid.user_id RETURNING vr_users.id`,
       [id, userId, stars, chargeId],
     );
     return rows.length > 0 || sameCharge();
@@ -164,7 +184,8 @@ export async function setStoreSettings(req, res) {
 }
 
 async function isFrame(id) {
-  return id === ADMIN_FRAME || (await loadItems()).some((item) => item.id === id);
+  // صور إطارات الرسائل لا تُبدَّل من الإدارة لأن القص مضبوط على الرسم نفسه.
+  return id === ADMIN_FRAME || (await loadItems()).some((item) => item.id === id && item.type === 'avatar');
 }
 
 export async function addFrame(req, res) {

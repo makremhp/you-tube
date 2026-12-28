@@ -39,7 +39,7 @@ export async function getChat(req, res) {
   );
   const rows = await sql.query(
     `SELECT m.id::float8 AS id, m.user_id::float8 AS "userId", m.text, m.proof, u.username, m.created_at AS "createdAt",
-            u.first_name AS "firstName", u.photo_url AS "photoUrl", u.avatar_frame AS frame, s.value->>'v' AS "frameVersion"
+            u.first_name AS "firstName", u.photo_url AS "photoUrl", u.avatar_frame AS frame, s.value->>'v' AS "frameVersion", u.bubble_frame AS bubble
      FROM vr_chat_messages m
      JOIN vr_users u ON u.id = m.user_id
      LEFT JOIN vr_platform_settings s ON s.key = 'frame_image:' || u.avatar_frame
