@@ -27,6 +27,16 @@ const BUBBLES = [
 const isBubble = (id) => String(id).startsWith(BUBBLE);
 const validPrice = (price) => Number.isInteger(price) && price >= 1 && price <= MAX_STORE_PRICE;
 
+// فترة المتجر المجاني: { until: ISO } أو { until: null } لمفتوحة حتى يغلقها الأدمن، ولا سجل = مغلقة.
+// اختيارات التجربة تُحفظ في أعمدة trial_* فلا تمس الملكية ولا الإطار المشترى.
+const MAX_FREE_HOURS = 720;
+export async function freeState() {
+  const [row] = await sql.query(`SELECT value FROM vr_platform_settings WHERE key = 'store_free'`);
+  const value = typeof row?.value === 'string' ? JSON.parse(row.value) : row?.value;
+  const active = Boolean(value) && (value.until === null || Date.parse(value.until) > Date.now());
+  return { active, until: active ? value.until : null };
+}
+
 async function loadItems() {
   const rows = await sql.query(`SELECT key, value FROM vr_platform_settings WHERE key IN ('store', 'store_custom')`);
   const read = (key) => {
@@ -62,12 +72,18 @@ async function ownedIds(userId) {
 export async function getStore(req, res) {
   const user = await requireUser(req);
   const adminId = String(process.env.ADMIN_TELEGRAM_IDS ?? '').split(',')[0].trim();
+  const free = await freeState();
   const [items, owned, rows, versions, admins] = await Promise.all([
-    loadItems(), ownedIds(user.id), sql.query(`SELECT avatar_frame, bubble_frame FROM vr_users WHERE id = $1`, [user.id]), imageVersions(),
+    loadItems(), ownedIds(user.id),
+    sql.query(`SELECT avatar_frame, bubble_frame, trial_avatar_frame, trial_bubble_frame FROM vr_users WHERE id = $1`, [user.id]),
+    imageVersions(),
     /^\d+$/.test(adminId) ? sql.query(`SELECT photo_url FROM vr_users WHERE id = $1`, [adminId]) : [],
   ]);
-  const equipped = rows[0]?.avatar_frame ?? null;
-  const visible = items.filter((item) => item.active || owned.has(item.id)).map((item) => ({ ...item, owned: owned.has(item.id) }));
+  const current = (kind) => (free.active && rows[0]?.[`trial_${kind}_frame`]) || (rows[0]?.[`${kind}_frame`] ?? null);
+  const equipped = current('avatar');
+  const visible = items.filter((item) => item.active || owned.has(item.id)).map((item) => ({
+    ...item, owned: owned.has(item.id), trial: free.active && item.active && !owned.has(item.id),
+  }));
   ok(res, {
     items: [
       { id: ADMIN_FRAME, name: 'إطار الأدمن', nameEn: 'Admin frame', exclusive: true, owned: owned.has(ADMIN_FRAME), photo: admins[0]?.photo_url ?? null },
@@ -76,7 +92,8 @@ export async function getStore(req, res) {
     equipped,
     equippedVersion: versions.get(equipped) ?? null,
     bubbles: visible.filter((item) => item.type === 'bubble'),
-    equippedBubble: rows[0]?.bubble_frame ?? null,
+    equippedBubble: current('bubble'),
+    free,
   });
 }
 
@@ -114,10 +131,19 @@ export async function createStoreInvoice(req, res) {
 export async function equipFrame(req, res) {
   const user = await requireUser(req);
   const itemId = req.body?.itemId === null ? null : readText(req.body?.itemId, 32);
-  if (itemId !== null && !(await ownedIds(user.id)).has(itemId)) throw new HttpError(403, 'Not owned');
+  let trial = false;
+  if (itemId !== null && !(await ownedIds(user.id)).has(itemId)) {
+    trial = (await freeState()).active && (await loadItems()).some((item) => item.id === itemId && item.active);
+    if (!trial) throw new HttpError(403, 'Not owned');
+  }
   // عند الإزالة (itemId = null) يحدد type أيّ الإطارين يُزال.
   const bubble = itemId === null ? req.body?.type === 'bubble' : isBubble(itemId);
-  await sql.query(`UPDATE vr_users SET ${bubble ? 'bubble_frame' : 'avatar_frame'} = $2 WHERE id = $1`, [user.id, itemId]);
+  const column = bubble ? 'bubble_frame' : 'avatar_frame';
+  await sql.query(
+    trial ? `UPDATE vr_users SET trial_${column} = $2 WHERE id = $1`
+      : `UPDATE vr_users SET ${column} = $2, trial_${column} = NULL WHERE id = $1`,
+    [user.id, itemId],
+  );
   ok(res, { equipped: itemId });
 }
 
@@ -140,7 +166,9 @@ export async function settleStorePurchase(id, userId, stars, chargeId) {
        )
        UPDATE vr_users SET
          avatar_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN avatar_frame ELSE paid.item_id END,
-         bubble_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN paid.item_id ELSE bubble_frame END
+         bubble_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN paid.item_id ELSE bubble_frame END,
+         trial_avatar_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN trial_avatar_frame END,
+         trial_bubble_frame = CASE WHEN paid.item_id LIKE '${BUBBLE}%' THEN NULL ELSE trial_bubble_frame END
        FROM paid WHERE vr_users.id = paid.user_id RETURNING vr_users.id`,
       [id, userId, stars, chargeId],
     );
@@ -158,6 +186,7 @@ async function storeSettings() {
     items: items.map((item) => ({ ...item, v: versions.get(item.id) ?? null })),
     adminFrame: { v: versions.get(ADMIN_FRAME) ?? null },
     maxPrice: MAX_STORE_PRICE,
+    free: await freeState(),
   };
 }
 
@@ -181,6 +210,31 @@ export async function setStoreSettings(req, res) {
     [JSON.stringify(value)],
   );
   ok(res, await storeSettings());
+}
+
+// hours: 0 = إيقاف، null = مفتوح حتى الإيقاف، وغير ذلك عدد الساعات.
+export async function setStoreFree(req, res) {
+  await requireAdmin(req);
+  const hours = req.body?.hours;
+  if (hours !== null && !(typeof hours === 'number' && hours >= 0 && hours <= MAX_FREE_HOURS)) {
+    throw new HttpError(400, `المدة من 1 إلى ${MAX_FREE_HOURS} ساعة`);
+  }
+  if (hours === 0) {
+    await sql.query(`DELETE FROM vr_platform_settings WHERE key = 'store_free'`);
+  } else {
+    // فترة جديدة تبدأ دون اختيارات تجربة سابقة.
+    if (!(await freeState()).active) {
+      await sql.query(`UPDATE vr_users SET trial_avatar_frame = NULL, trial_bubble_frame = NULL
+        WHERE trial_avatar_frame IS NOT NULL OR trial_bubble_frame IS NOT NULL`);
+    }
+    const until = hours === null ? null : new Date(Date.now() + hours * 3600000).toISOString();
+    await sql.query(
+      `INSERT INTO vr_platform_settings (key, value, updated_at) VALUES ('store_free', $1::jsonb, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [JSON.stringify({ until })],
+    );
+  }
+  ok(res, await freeState());
 }
 
 async function isFrame(id) {

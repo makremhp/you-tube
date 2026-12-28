@@ -42,6 +42,8 @@ export function ensureSchema() {
         `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS avatar_frame TEXT`,
         `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS chat_seen_at TIMESTAMPTZ`,
         `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS bubble_frame TEXT`,
+        `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS trial_avatar_frame TEXT`,
+        `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS trial_bubble_frame TEXT`,
         `CREATE TABLE IF NOT EXISTS vr_store_purchases (
           id TEXT PRIMARY KEY,
           user_id BIGINT NOT NULL,

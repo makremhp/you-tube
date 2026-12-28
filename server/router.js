@@ -57,7 +57,7 @@ import {
 import { getReferrals } from './referrals.js';
 import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
-import { addFrame, createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreSettings } from './store.js';
+import { addFrame, createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreFree, setStoreSettings } from './store.js';
 import { deleteChat, getChat, getChatLatest, sendChat } from './chat.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
@@ -296,6 +296,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/maintenance') return setMaintenance(req, res);
     if (key === 'admin/settings/wheel') return setWheelSettings(req, res);
     if (key === 'admin/settings/store') return setStoreSettings(req, res);
+    if (key === 'admin/settings/store-free') return setStoreFree(req, res);
     if (key === 'admin/settings/frame-image') return setFrameImage(req, res);
     if (key === 'admin/texts') return setAdminTexts(req, res);
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);

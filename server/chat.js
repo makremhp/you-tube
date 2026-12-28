@@ -1,4 +1,5 @@
 import { sql } from './db.js';
+import { freeState } from './store.js';
 import { HttpError, ok } from './errors.js';
 import { isAdmin, requireAdmin, requireUser } from './auth.js';
 
@@ -37,13 +38,16 @@ export async function getChat(req, res) {
     `SELECT photo_url AS "photoUrl", count(*) OVER()::float8 AS total FROM vr_users
      WHERE chat_seen_at > now() - interval '60 seconds' ORDER BY chat_seen_at DESC LIMIT 3`,
   );
+  const { active: free } = await freeState();
+  const frameOf = (kind) => `CASE WHEN $1::boolean THEN COALESCE(u.trial_${kind}_frame, u.${kind}_frame) ELSE u.${kind}_frame END`;
   const rows = await sql.query(
     `SELECT m.id::float8 AS id, m.user_id::float8 AS "userId", m.text, m.proof, u.username, m.created_at AS "createdAt",
-            u.first_name AS "firstName", u.photo_url AS "photoUrl", u.avatar_frame AS frame, s.value->>'v' AS "frameVersion", u.bubble_frame AS bubble
+            u.first_name AS "firstName", u.photo_url AS "photoUrl", ${frameOf('avatar')} AS frame, s.value->>'v' AS "frameVersion", ${frameOf('bubble')} AS bubble
      FROM vr_chat_messages m
      JOIN vr_users u ON u.id = m.user_id
-     LEFT JOIN vr_platform_settings s ON s.key = 'frame_image:' || u.avatar_frame
+     LEFT JOIN vr_platform_settings s ON s.key = 'frame_image:' || ${frameOf('avatar')}
      ORDER BY m.id DESC LIMIT 50`,
+    [free],
   );
   ok(res, {
     isAdmin: isAdmin(user.id),
