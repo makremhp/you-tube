@@ -6,8 +6,8 @@ import { frameUrl, setEquippedFrame } from '@/lib/avatarFrame';
 import { BubbleFrame } from '@/components/bubble-frame';
 import type { TelegramUser } from '@/legacy/shared';
 
-type Item = { id: string; name: string; nameEn: string; price?: number; owned: boolean; v: string | null; exclusive?: boolean; photo?: string | null };
-type Store = { items: Item[]; equipped: string | null; equippedVersion: string | null; bubbles?: Item[]; equippedBubble?: string | null };
+type Item = { id: string; name: string; nameEn: string; price?: number; owned: boolean; v: string | null; exclusive?: boolean; photo?: string | null; trial?: boolean };
+type Store = { items: Item[]; equipped: string | null; equippedVersion: string | null; bubbles?: Item[]; equippedBubble?: string | null; free?: { active: boolean; until: string | null } };
 const gold = 'bg-gradient-to-br from-[#f6d77a] to-[#a8741f] text-[#1a1204]';
 
 function Preview({ photo, frame }: { photo?: string; frame: string | null }) {
@@ -81,16 +81,20 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
   const picked = selected && (isBubble ? bubbles : store.items).some((item) => item.id === selected) ? selected : null;
   const shown = picked ?? equippedId;
   const sample = telegramUser?.first_name?.slice(0, 12) || (ar ? 'مرحباً' : 'Hello');
-  const actions = (item: Item) => (item.owned ? (
+  const useButton = (item: Item) => (
     <button type="button" disabled={busy} onClick={() => equip(equippedId === item.id ? null : item.id, tab)} className="mt-1 w-full rounded-xl border border-[#e9c36a66] py-2 text-sm font-bold">
-      {equippedId === item.id ? (ar ? 'إزالة' : 'Remove') : (ar ? 'استخدم' : 'Use')}
+      {equippedId === item.id ? (ar ? 'إزالة' : 'Remove') : item.trial ? (ar ? 'جرّب مجاناً' : 'Try free') : (ar ? 'استخدم' : 'Use')}
     </button>
-  ) : item.exclusive ? (
+  );
+  const actions = (item: Item) => (item.owned ? useButton(item) : item.exclusive ? (
     <p className="mt-1 py-2 text-sm font-bold text-[#f6d77a]">{ar ? 'حصري للأدمن' : 'Admin only'}</p>
   ) : (
-    <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-extrabold disabled:opacity-50 ${gold}`}>
-      {ar ? 'شراء' : 'Buy'} {item.price} <SiteImage slot="stars" alt="Stars" className="h-5 w-5 object-contain" />
-    </button>
+    <>
+      {item.trial && useButton(item)}
+      <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-extrabold disabled:opacity-50 ${gold}`}>
+        {ar ? 'شراء' : 'Buy'} {item.price} <SiteImage slot="stars" alt="Stars" className="h-5 w-5 object-contain" />
+      </button>
+    </>
   ));
   const card = (item: Item) => `rounded-2xl border bg-white/5 p-2 text-center ${shown === item.id ? 'border-[#f6d77a]' : 'border-[#e9c36a33]'}`;
   const shownItem = store.items.find((item) => item.id === shown);
@@ -98,6 +102,12 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
 
   return (
     <section dir={ar ? 'rtl' : 'ltr'} className="mx-auto mb-28 max-w-md rounded-3xl bg-[#07070a] p-3 text-[#f4efe2] lg:mb-6">
+      {store.free?.active && (
+        <p className="mb-3 rounded-2xl border border-[#3ee6a0] p-2 text-center text-sm font-bold text-[#3ee6a0]">
+          {ar ? 'كل الإطارات مجانية للتجربة' : 'All frames are free to try'}
+          {store.free.until && <span className="block text-xs font-normal">{ar ? 'حتى ' : 'Until '}{new Date(store.free.until).toLocaleString(ar ? 'ar' : 'en')}</span>}
+        </p>
+      )}
       <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-[#e9c36a33] bg-white/5 p-1">
         {(['avatar', 'bubble'] as const).map((key) => (
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`rounded-xl py-2 text-sm font-extrabold ${tab === key ? gold : ''}`}>
