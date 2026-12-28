@@ -1,4 +1,5 @@
-import { ChatPage } from '@/pages/ChatPage';
+import { ChatPage, chatSeenKey } from '@/pages/ChatPage';
+import { apiGet } from '@/lib/api';
 import { useEquippedFrame } from '@/lib/avatarFrame';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -666,6 +667,23 @@ function Header({
             : mode === 'admin' ? 'الإدارة' : mode === 'creator' ? 'نظرة عامة' : 'شاهد واربح';
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    if (chatOpen || !window.Telegram?.WebApp?.initData) { setUnread(false); return undefined; }
+    let active = true;
+    let timer = 0;
+    const check = async () => {
+      if (document.visibilityState === 'visible') {
+        const data = await apiGet<{ id: number }>('chat/latest').catch(() => null);
+        let seen = 0;
+        try { seen = Number(window.localStorage.getItem(chatSeenKey()) ?? 0); } catch { /* اختياري */ }
+        if (active && data) setUnread(data.id > seen);
+      }
+      if (active) timer = window.setTimeout(check, 20000);
+    };
+    void check();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [chatOpen]);
 
   return (
     <header className="flex items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 py-4 backdrop-blur md:px-8 lg:px-10">
@@ -674,7 +692,10 @@ function Header({
           <Menu className="h-5 w-5" />
         </IconButton>
         <IconButton label="المحادثة" onClick={() => setChatOpen(true)}>
-          <MessageCircle className="h-5 w-5" />
+          <span className="relative">
+            <MessageCircle className="h-5 w-5" />
+            {unread && <span className="absolute -end-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+          </span>
         </IconButton>
         {chatOpen && <ChatPage onClose={() => setChatOpen(false)} />}
         <div className="hidden items-center gap-2 text-sm text-slate-400 sm:flex">
