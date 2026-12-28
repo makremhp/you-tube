@@ -9,7 +9,7 @@ export const MAX_STORE_PRICE = 100000;
 // إطار الأدمن: لا يُباع، يستخدمه الأدمن فقط ويراه الجميع في المتجر.
 const ADMIN_FRAME = 'admin';
 const IMAGE_KEY = 'frame_image:';
-const FRAME_IDS = () => [ADMIN_FRAME, ...CATALOG.map(([id]) => id)];
+// الإطارات التي يضيفها الأدمن تُحفظ بمفتاح store_custom كمصفوفة [{ id, name, price }].
 // [المعرّف، الاسم العربي، الاسم الإنجليزي، السعر الافتراضي]. صورة كل إطار: public/assets/frames/<id>.webp
 const CATALOG = [
   ['royal', 'الملكي', 'Royal', 3], ['coins', 'الثروة', 'Fortune', 3], ['emerald', 'الزمرد', 'Emerald', 3],
@@ -20,13 +20,20 @@ const CATALOG = [
 const validPrice = (price) => Number.isInteger(price) && price >= 1 && price <= MAX_STORE_PRICE;
 
 async function loadItems() {
-  const rows = await sql.query(`SELECT value FROM vr_platform_settings WHERE key = 'store'`);
-  const raw = rows[0]?.value;
-  const saved = (typeof raw === 'string' ? JSON.parse(raw) : raw) ?? {};
-  return CATALOG.map(([id, name, nameEn, price]) => ({
-    id, name, nameEn,
-    price: validPrice(saved[id]?.price) ? saved[id].price : price,
-    active: saved[id]?.active !== false,
+  const rows = await sql.query(`SELECT key, value FROM vr_platform_settings WHERE key IN ('store', 'store_custom')`);
+  const read = (key) => {
+    const raw = rows.find((row) => row.key === key)?.value;
+    return typeof raw === 'string' ? JSON.parse(raw) : raw;
+  };
+  const saved = read('store') ?? {};
+  const entries = [
+    ...CATALOG.map(([id, name, nameEn, price]) => ({ id, name, nameEn, price })),
+    ...(read('store_custom') ?? []).map((item) => ({ ...item, nameEn: item.name, custom: true })),
+  ];
+  return entries.map(({ price, ...item }) => ({
+    ...item,
+    price: validPrice(saved[item.id]?.price) ? saved[item.id].price : price,
+    active: saved[item.id]?.active !== false,
   }));
 }
 
@@ -143,7 +150,7 @@ export async function setStoreSettings(req, res) {
   await requireAdmin(req);
   const input = Array.isArray(req.body?.items) ? req.body.items : [];
   const value = {};
-  for (const [id] of CATALOG) {
+  for (const { id } of await loadItems()) {
     const entry = input.find((item) => item?.id === id);
     if (!entry || !validPrice(Number(entry.price))) throw new HttpError(400, `السعر عدد صحيح من 1 إلى ${MAX_STORE_PRICE} نجمة`);
     value[id] = { price: Number(entry.price), active: entry.active !== false };
@@ -156,12 +163,38 @@ export async function setStoreSettings(req, res) {
   ok(res, await storeSettings());
 }
 
+async function isFrame(id) {
+  return id === ADMIN_FRAME || (await loadItems()).some((item) => item.id === id);
+}
+
+export async function addFrame(req, res) {
+  await requireAdmin(req);
+  const name = readText(req.body?.name, 24);
+  const price = Number(req.body?.price);
+  if (!name) throw new HttpError(400, 'اكتب اسم الإطار');
+  if (!validPrice(price)) throw new HttpError(400, `السعر عدد صحيح من 1 إلى ${MAX_STORE_PRICE} نجمة`);
+  const image = readImage(req.body?.image);
+  if (image.mime === 'image/jpeg') throw new HttpError(400, 'استخدم PNG أو WEBP بخلفية شفافة');
+  const id = `c${randomUUID().replace(/-/g, '').slice(0, 10)}`;
+  const upsert = (key, value, merge) => sql.query(
+    `INSERT INTO vr_platform_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = ${merge}, updated_at = now()`,
+    [key, JSON.stringify(value)],
+  );
+  // الصورة أولًا حتى لا يظهر إطار بلا صورة.
+  await upsert(`${IMAGE_KEY}${id}`, { ...image, v: String(Date.now()) }, 'EXCLUDED.value');
+  await upsert('store_custom', [{ id, name, price }], 'vr_platform_settings.value || EXCLUDED.value');
+  ok(res, await storeSettings());
+}
+
 // image = data URL لتبديل صورة الإطار، أو null لاسترجاع الأصلية.
 export async function setFrameImage(req, res) {
   await requireAdmin(req);
   const id = readText(req.body?.id, 32);
-  if (!FRAME_IDS().includes(id)) throw new HttpError(400, 'إطار غير معروف');
+  const custom = (await loadItems()).some((item) => item.id === id && item.custom);
+  if (!custom && !(await isFrame(id))) throw new HttpError(400, 'إطار غير معروف');
   if (req.body?.image === null) {
+    if (custom) throw new HttpError(400, 'الإطار المضاف ليس له صورة أصلية');
     await sql.query(`DELETE FROM vr_platform_settings WHERE key = $1`, [`${IMAGE_KEY}${id}`]);
   } else {
     const image = readImage(req.body?.image);
@@ -176,7 +209,7 @@ export async function setFrameImage(req, res) {
 }
 
 export async function serveFrameImage(res, id) {
-  if (!FRAME_IDS().includes(id)) throw new HttpError(404, 'Not found');
+  if (!(await isFrame(id))) throw new HttpError(404, 'Not found');
   const [row] = await sql.query(
     `SELECT value->>'mime' AS mime, value->>'data' AS data FROM vr_platform_settings WHERE key = $1`, [`${IMAGE_KEY}${id}`]);
   if (!row?.data) throw new HttpError(404, 'Not found');

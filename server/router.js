@@ -57,7 +57,7 @@ import {
 import { getReferrals } from './referrals.js';
 import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
-import { createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreSettings } from './store.js';
+import { addFrame, createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreSettings } from './store.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
@@ -270,6 +270,7 @@ export async function dispatch(req, res) {
     if (key === 'wheel/invoice') return createWheelInvoice(req, res);
     if (key === 'store/invoice') return createStoreInvoice(req, res);
     if (key === 'store/equip') return equipFrame(req, res);
+    if (key === 'admin/settings/frame') return addFrame(req, res);
     if (resource === 'ads' && segments[1] === 'browse' && segments[3] === 'beat' && segments.length === 4) {
       return beatAdBrowse(req, res, readText(segments[2], 64));
     }
