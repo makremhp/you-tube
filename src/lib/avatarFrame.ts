@@ -6,27 +6,40 @@ export const frameUrl = (id: string, v?: string | null) => (v
   ? `${import.meta.env.BASE_URL}api/frame-image/${id}?v=${v}`
   : `${import.meta.env.BASE_URL}assets/frames/${id}.${id === 'admin' ? 'svg' : 'webp'}`);
 
-let current: string | null = null;
-let loaded = false;
-const listeners = new Set<(id: string | null) => void>();
-
-export function setEquippedFrame(id: string | null) {
-  current = id;
-  loaded = true;
-  listeners.forEach((listener) => listener(id));
+// آخر إطار معروف يُحفظ محليًا لكل حساب حتى يظهر مع الصورة من أول لحظة.
+const cacheKey = () => `vr-frame:${window.Telegram?.WebApp?.initDataUnsafe?.user?.id ?? ''}`;
+function readCache(): string | null {
+  try { return window.localStorage.getItem(cacheKey()); } catch { return null; }
 }
 
-export function useEquippedFrame() {
-  const [frame, setFrame] = useState(current);
+// '' = معروف أنه بلا إطار، null = غير معروف بعد.
+let current: string | null = typeof window === 'undefined' ? null : readCache();
+if (current) new Image().src = current;
+let fetched = false;
+const listeners = new Set<(value: string | null) => void>();
+
+function publish(value: string) {
+  current = value;
+  try { window.localStorage.setItem(cacheKey(), value); } catch { /* التخزين المحلي اختياري */ }
+  listeners.forEach((listener) => listener(value));
+}
+
+export const setEquippedFrame = (url: string | null) => publish(url ?? '');
+
+export function useFrameState() {
+  const [value, setValue] = useState(current);
   useEffect(() => {
-    listeners.add(setFrame);
-    setFrame(current);
-    if (!loaded && window.Telegram?.WebApp?.initData) {
-      loaded = true;
+    listeners.add(setValue);
+    setValue(current);
+    if (!fetched && window.Telegram?.WebApp?.initData) {
+      fetched = true;
       apiGet<{ equipped: string | null; equippedVersion: string | null }>('store')
-        .then((data) => setEquippedFrame(data.equipped && frameUrl(data.equipped, data.equippedVersion))).catch(() => { loaded = false; });
+        .then((data) => setEquippedFrame(data.equipped && frameUrl(data.equipped, data.equippedVersion)))
+        .catch(() => { fetched = false; publish(current ?? ''); });
     }
-    return () => { listeners.delete(setFrame); };
+    return () => { listeners.delete(setValue); };
   }, []);
-  return frame;
+  return { frame: value || null, known: value !== null };
 }
+
+export const useEquippedFrame = () => useFrameState().frame;
