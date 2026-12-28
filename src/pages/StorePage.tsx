@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Star } from 'lucide-react';
+import { SiteImage } from '@/lib/siteImages';
 import { apiGet, apiPost } from '@/lib/api';
 import { useLanguage } from '@/i18n';
 import { frameUrl, setEquippedFrame } from '@/lib/avatarFrame';
@@ -98,7 +98,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
               <p className="mt-1 py-2 text-sm font-bold text-[#f6d77a]">{ar ? 'حصري للأدمن' : 'Admin only'}</p>
             ) : (
               <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-extrabold disabled:opacity-50 ${gold}`}>
-                {ar ? 'شراء' : 'Buy'} {item.price} <Star className="h-4 w-4 fill-current" />
+                {ar ? 'شراء' : 'Buy'} {item.price} <SiteImage slot="stars" alt="Stars" className="h-5 w-5 object-contain" />
               </button>
             )}
           </div>
