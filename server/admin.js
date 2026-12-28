@@ -659,8 +659,9 @@ export async function adminAction(req, res, collection, id) {
       reason: stored === 'مرفوض' ? readText(body.reason, 300) : '',
     }, { eventId: `${withdrawal.id}:${stored}` });
     const proofChannel = (await getTexts()).payoutChannel || process.env.TELEGRAM_PAYMENT_PROOFS_CHAT_ID || '@VidrewardPayments';
-    if (stored === 'تم' && withdrawal.transactionId) {
-      await postWithdrawalProof(withdrawal.userId, { amount: moneyLabel(withdrawal.amount), currency: 'USDT', txid: withdrawal.transactionId });
+    // كارت المحادثة يظهر عند كل اعتماد؛ TXID اختياري.
+    if (stored === 'تم') {
+      await postWithdrawalProof(withdrawal.userId, { amount: moneyLabel(withdrawal.amount), currency: 'USDT', txid: withdrawal.transactionId || '' });
     }
     if (stored === 'تم' && withdrawal.transactionId && proofChannel) {
       await sendAdminChannelNotification('payment_proof_admin', proofChannel, {
