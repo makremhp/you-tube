@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { SiteImage } from '@/lib/siteImages';
 import { frameUrl } from '@/lib/avatarFrame';
+import { bubbleUrl } from '@/components/bubble-frame';
 
-type Item = { id: string; name: string; price: number; active: boolean; v: string | null; custom?: boolean };
+type Item = { id: string; name: string; price: number; active: boolean; v: string | null; custom?: boolean; type?: 'avatar' | 'bubble' };
 type Settings = { items: Item[]; adminFrame: { v: string | null }; maxPrice: number };
 const message = (error: unknown) => (error instanceof Error ? error.message : 'تعذر الاتصال بالخادم');
 
@@ -94,7 +95,10 @@ export function StoreSettingsPanel({ announce }: { announce: (text: string) => v
           </tr>
           {value.items.map((item) => (
             <tr key={item.id} className="border-t border-slate-100">
-              <td className="py-2"><b>{item.name}</b>{imageCell(item.id, item.v, item.custom)}</td>
+              <td className="py-2">
+                <b>{item.type === 'bubble' ? `رسائل: ${item.name}` : item.name}</b>
+                {item.type === 'bubble' ? <img src={bubbleUrl(item.id)} alt="" className="h-10 w-28 rounded-xl bg-slate-900 object-contain" /> : imageCell(item.id, item.v, item.custom)}
+              </td>
               <td className="text-center"><input type="number" inputMode="numeric" min={1} max={value.maxPrice} aria-label={`سعر ${item.name}`} value={item.price || ''} onChange={(e) => change(item.id, { price: Number(e.target.value) })} className="w-20 rounded-xl border border-slate-200 bg-white px-2 py-2 text-center" /></td>
               <td className="text-center"><input type="checkbox" aria-label={`عرض ${item.name}`} checked={item.active} onChange={(e) => change(item.id, { active: e.target.checked })} /></td>
             </tr>
