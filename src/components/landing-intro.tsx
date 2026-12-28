@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { useFrameState } from '@/lib/avatarFrame';
 import {
   ArrowLeft,
   ArrowRight,
@@ -79,6 +81,17 @@ export function LandingIntro({
   const isArabic = language === 'ar';
   const t = copy[language];
   const DirectionArrow = isArabic ? ArrowLeft : ArrowRight;
+  // الصورة والإطار يظهران معًا؛ وبعد 2.5 ثانية تظهر الصورة على أي حال.
+  const { frame, known } = useFrameState();
+  const [photoLoaded, setPhotoLoaded] = useState(false);
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTimedOut(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const avatarReady = timedOut || !window.Telegram?.WebApp?.initData
+    || (known && (!avatarUrl || photoLoaded) && (!frame || frameLoaded));
 
   return (
     <main
@@ -88,6 +101,7 @@ export function LandingIntro({
     >
       <header className="vr-header">
         <a className="vr-brand" href="#top" aria-label="VidReward">
+          <span className="relative inline-flex shrink-0" style={{ opacity: avatarReady ? 1 : 0 }}>
           <span
             className="vr-profile-avatar"
             aria-label={avatarName ? `${avatarName} · Telegram` : 'Telegram profile'}
@@ -98,10 +112,14 @@ export function LandingIntro({
                 src={avatarUrl}
                 alt={avatarName ? `${avatarName} Telegram profile photo` : 'Telegram profile photo'}
                 referrerPolicy="no-referrer"
+                onLoad={() => setPhotoLoaded(true)}
+                onError={() => setPhotoLoaded(true)}
               />
             ) : (
               <UserRound size={21} strokeWidth={1.8} aria-hidden="true" />
             )}
+          </span>
+          {frame && <img src={frame} alt="" onLoad={() => setFrameLoaded(true)} onError={() => setFrameLoaded(true)} className="pointer-events-none absolute -inset-[21.4%] h-[142.8%] w-[142.8%] max-w-none" />}
           </span>
           <span className="vr-brand-name">VidReward</span>
         </a>
