@@ -58,7 +58,7 @@ import { getReferrals } from './referrals.js';
 import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
 import { addFrame, createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreSettings } from './store.js';
-import { deleteChat, getChat, sendChat } from './chat.js';
+import { deleteChat, getChat, getChatLatest, sendChat } from './chat.js';
 import { claimAchievement, getAchievements } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
@@ -224,6 +224,7 @@ export async function dispatch(req, res) {
     if (key === 'wheel') return getWheel(req, res);
     if (key === 'store') return getStore(req, res);
     if (key === 'chat') return getChat(req, res);
+    if (key === 'chat/latest') return getChatLatest(req, res);
     if (key === 'admin/settings/store') return getStoreSettings(req, res);
     if (key === 'texts') return getPublicTexts(req, res);
     if (key === 'admin/texts') return getAdminTexts(req, res);

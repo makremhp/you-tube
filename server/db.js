@@ -56,6 +56,7 @@ export function ensureSchema() {
           text TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`,
+        `ALTER TABLE vr_chat_messages ADD COLUMN IF NOT EXISTS proof JSONB`,
         `CREATE INDEX IF NOT EXISTS vr_chat_user_time ON vr_chat_messages (user_id, created_at DESC)`,
         `CREATE TABLE IF NOT EXISTS vr_campaigns (
           id BIGSERIAL PRIMARY KEY,

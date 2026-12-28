@@ -8,6 +8,7 @@ import { referralCommissionCtes } from './referrals.js';
 import { THUMBNAIL_URL } from './campaigns.js';
 import { enqueueJob } from './notificationJobs.js';
 import { getTexts } from './texts.js';
+import { postWithdrawalProof } from './chat.js';
 import { getAdSettings, getDepositSettings, getTaskRewardSettings, getYoutubeSettings, normalizeAdSettings, normalizePackagePricing, normalizeTaskRewardSettings, YOUTUBE_DURATIONS } from './settings.js';
 import { notifyCampaignStatus, notifyTaskAdvertiser, sendAdminChannelNotification, sendNotification } from '../api/telegram/bot-messages.js';
 
@@ -658,6 +659,9 @@ export async function adminAction(req, res, collection, id) {
       reason: stored === 'مرفوض' ? readText(body.reason, 300) : '',
     }, { eventId: `${withdrawal.id}:${stored}` });
     const proofChannel = (await getTexts()).payoutChannel || process.env.TELEGRAM_PAYMENT_PROOFS_CHAT_ID || '@VidrewardPayments';
+    if (stored === 'تم' && withdrawal.transactionId) {
+      await postWithdrawalProof(withdrawal.userId, { amount: moneyLabel(withdrawal.amount), currency: 'USDT', txid: withdrawal.transactionId });
+    }
     if (stored === 'تم' && withdrawal.transactionId && proofChannel) {
       await sendAdminChannelNotification('payment_proof_admin', proofChannel, {
         firstName: userInfo.firstName,
