@@ -40,6 +40,7 @@ export function ensureSchema() {
         )`,
         `ALTER TABLE vr_wheel_spins ADD COLUMN IF NOT EXISTS price_stars INTEGER`,
         `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS avatar_frame TEXT`,
+        `ALTER TABLE vr_users ADD COLUMN IF NOT EXISTS chat_seen_at TIMESTAMPTZ`,
         `CREATE TABLE IF NOT EXISTS vr_store_purchases (
           id TEXT PRIMARY KEY,
           user_id BIGINT NOT NULL,

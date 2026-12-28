@@ -28,6 +28,15 @@ const COOLDOWN_SECONDS = 3;
 // آخر 50 رسالة. الاسم يُختصر على الخادم حتى لا يصل الاسم الكامل لبقية المستخدمين.
 export async function getChat(req, res) {
   const user = await requireUser(req);
+  // المتصل = من فتح المحادثة خلال آخر دقيقة. نكتب مرة كل 20 ثانية على الأكثر.
+  await sql.query(
+    `UPDATE vr_users SET chat_seen_at = now() WHERE id = $1 AND (chat_seen_at IS NULL OR chat_seen_at < now() - interval '20 seconds')`,
+    [user.id],
+  );
+  const online = await sql.query(
+    `SELECT photo_url AS "photoUrl", count(*) OVER()::float8 AS total FROM vr_users
+     WHERE chat_seen_at > now() - interval '60 seconds' ORDER BY chat_seen_at DESC LIMIT 3`,
+  );
   const rows = await sql.query(
     `SELECT m.id::float8 AS id, m.user_id::float8 AS "userId", m.text, m.proof, u.username, m.created_at AS "createdAt",
             u.first_name AS "firstName", u.photo_url AS "photoUrl", u.avatar_frame AS frame, s.value->>'v' AS "frameVersion"
@@ -38,6 +47,7 @@ export async function getChat(req, res) {
   );
   ok(res, {
     isAdmin: isAdmin(user.id),
+    online: { count: Number(online[0]?.total ?? 0), photos: online.map((row) => row.photoUrl ?? null) },
     messages: rows.reverse().map(({ userId, firstName, username, proof, ...message }) => ({
       ...message,
       admin: isAdmin(userId),
