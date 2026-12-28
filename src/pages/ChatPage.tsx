@@ -4,8 +4,9 @@ import { ArrowRight, ArrowUp, Check, Trash2, UserRound } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 import { useLanguage } from '@/i18n';
 import { frameUrl } from '@/lib/avatarFrame';
+import { BubbleFrame } from '@/components/bubble-frame';
 
-type Message = { id: number; text: string; name: string; photoUrl: string | null; frame: string | null; frameVersion: string | null; mine: boolean; createdAt: string; admin: boolean; proof: { amount: string; currency: string; txid: string; username: string | null } | null };
+type Message = { id: number; text: string; name: string; photoUrl: string | null; frame: string | null; frameVersion: string | null; bubble: string | null; mine: boolean; createdAt: string; admin: boolean; proof: { amount: string; currency: string; txid: string; username: string | null } | null };
 type Chat = { isAdmin: boolean; messages: Message[]; online: { count: number; photos: (string | null)[] } };
 
 function Avatar({ message, size }: { message: Message; size: string }) {
@@ -134,21 +135,31 @@ export function ChatPage({ onClose }: { onClose: () => void }) {
         {chat && !chat.messages.length && <p className="text-center text-sm text-white/50">{ar ? 'ابدأ المحادثة' : 'Start the conversation'}</p>}
         {chat?.messages.map((m) => (m.proof ? (
           <ProofCard key={m.id} message={m} ar={ar} onDelete={chat.isAdmin ? () => void remove(m.id) : undefined} />
-        ) : (
-          <div key={m.id} className={`flex items-start gap-3 ${m.mine ? '' : 'flex-row-reverse'}`}>
-            <Avatar message={m} size="h-[34px] w-[34px]" />
-            <div className="max-w-[74%]">
-              <div className={`mx-1.5 mb-0.5 flex items-center gap-2 text-[11px] font-bold text-[#f6d77a] ${m.mine ? '' : 'justify-end'}`}>
-                <bdi>{m.name}..</bdi>
-                {chat.isAdmin && <button type="button" onClick={() => void remove(m.id)} aria-label={ar ? 'حذف' : 'Delete'} className="text-white/40"><Trash2 className="h-3 w-3" /></button>}
-              </div>
-              <div className={`flex items-end gap-2.5 border px-3 py-1.5 ${m.mine ? 'rounded-2xl rounded-ss-[4px] border-[#e9c36a59] bg-gradient-to-br from-[#2a2210] to-[#191408]' : 'rounded-2xl rounded-se-[4px] border-white/[0.07] bg-[#17161f]/90'}`}>
-                <p dir="auto" className="min-w-0 whitespace-pre-wrap break-words text-sm">{m.admin ? withLinks(m.text) : m.text}</p>
-                <time className="text-[9px] text-white/40">{new Date(m.createdAt).toLocaleTimeString(ar ? 'ar' : 'en', { hour: '2-digit', minute: '2-digit' })}</time>
+        ) : (() => {
+          // الإطار للرسائل القصيرة فقط؛ رسائل روابط الأدمن الطويلة تبقى بالشكل العادي.
+          const framed = m.bubble && Array.from(m.text).length <= 26 ? m.bubble : null;
+          const time = new Date(m.createdAt).toLocaleTimeString(ar ? 'ar' : 'en', { hour: '2-digit', minute: '2-digit' });
+          const body = <p dir="auto" className="min-w-0 whitespace-pre-wrap break-words text-sm">{m.admin ? withLinks(m.text) : m.text}</p>;
+          return (
+            <div key={m.id} className={`flex items-start gap-3 ${m.mine ? '' : 'flex-row-reverse'}`}>
+              <Avatar message={m} size="h-[34px] w-[34px]" />
+              <div className={framed ? `flex min-w-0 flex-1 flex-col ${m.mine ? 'items-start' : 'items-end'}` : 'max-w-[74%]'}>
+                <div className={`mx-1.5 mb-0.5 flex items-center gap-2 text-[11px] font-bold text-[#f6d77a] ${m.mine ? '' : 'justify-end'}`}>
+                  <bdi>{m.name}..</bdi>
+                  {framed && <time className="text-[9px] font-normal text-white/40">{time}</time>}
+                  {chat.isAdmin && <button type="button" onClick={() => void remove(m.id)} aria-label={ar ? 'حذف' : 'Delete'} className="text-white/40"><Trash2 className="h-3 w-3" /></button>}
+                </div>
+                {framed ? <BubbleFrame id={framed}>{body}</BubbleFrame> : (
+                  <div className={`flex items-end gap-2.5 border px-3 py-1.5 ${m.mine ? 'rounded-2xl rounded-ss-[4px] border-[#e9c36a59] bg-gradient-to-br from-[#2a2210] to-[#191408]' : 'rounded-2xl rounded-se-[4px] border-white/[0.07] bg-[#17161f]/90'}`}>
+                    {body}
+                    <time className="text-[9px] text-white/40">{time}</time>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
-        )))}
+          );
+        })()
+        ))}
       </div>
       {error && <p role="alert" className="px-5 pb-1 text-xs text-rose-400">{error}</p>}
       <p className="px-5 text-end text-[9px] text-white/40">{Array.from(text).length}/{chat?.isAdmin && linkPattern.test(text) ? 300 : 26}</p>

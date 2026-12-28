@@ -3,10 +3,11 @@ import { SiteImage } from '@/lib/siteImages';
 import { apiGet, apiPost } from '@/lib/api';
 import { useLanguage } from '@/i18n';
 import { frameUrl, setEquippedFrame } from '@/lib/avatarFrame';
+import { BubbleFrame } from '@/components/bubble-frame';
 import type { TelegramUser } from '@/legacy/shared';
 
 type Item = { id: string; name: string; nameEn: string; price?: number; owned: boolean; v: string | null; exclusive?: boolean; photo?: string | null };
-type Store = { items: Item[]; equipped: string | null; equippedVersion: string | null };
+type Store = { items: Item[]; equipped: string | null; equippedVersion: string | null; bubbles?: Item[]; equippedBubble?: string | null };
 const gold = 'bg-gradient-to-br from-[#f6d77a] to-[#a8741f] text-[#1a1204]';
 
 function Preview({ photo, frame }: { photo?: string; frame: string | null }) {
@@ -27,6 +28,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<'avatar' | 'bubble'>('avatar');
 
   const load = async () => {
     const data = await apiGet<Store>('store');
@@ -49,7 +51,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
           for (let i = 0; i < 5; i += 1) {
             await new Promise((resolve) => window.setTimeout(resolve, 1500));
             const data = await load().catch(() => null);
-            if (data?.items.find((entry) => entry.id === item.id)?.owned) break;
+            if (data && [...data.items, ...(data.bubbles ?? [])].some((entry) => entry.id === item.id && entry.owned)) break;
           }
         }
         setBusy(false);
@@ -60,10 +62,10 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
     }
   };
 
-  const equip = async (id: string | null) => {
+  const equip = async (id: string | null, type: 'avatar' | 'bubble') => {
     setBusy(true);
     try {
-      await apiPost('store/equip', { itemId: id });
+      await apiPost('store/equip', { itemId: id, type });
       await load();
     } catch {
       onNotify(ar ? 'تعذر تغيير الإطار.' : 'Could not change the frame.');
@@ -73,37 +75,73 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
 
   if (failed) return <p className="p-6 text-center text-sm">{ar ? 'تعذر تحميل المتجر.' : 'Could not load the store.'}</p>;
   if (!store) return <p className="p-6 text-center text-sm">…</p>;
-  const shown = selected ?? store.equipped;
+  const bubbles = store.bubbles ?? [];
+  const isBubble = tab === 'bubble';
+  const equippedId = isBubble ? store.equippedBubble ?? null : store.equipped;
+  const picked = selected && (isBubble ? bubbles : store.items).some((item) => item.id === selected) ? selected : null;
+  const shown = picked ?? equippedId;
+  const sample = telegramUser?.first_name?.slice(0, 12) || (ar ? 'مرحباً' : 'Hello');
+  const actions = (item: Item) => (item.owned ? (
+    <button type="button" disabled={busy} onClick={() => equip(equippedId === item.id ? null : item.id, tab)} className="mt-1 w-full rounded-xl border border-[#e9c36a66] py-2 text-sm font-bold">
+      {equippedId === item.id ? (ar ? 'إزالة' : 'Remove') : (ar ? 'استخدم' : 'Use')}
+    </button>
+  ) : item.exclusive ? (
+    <p className="mt-1 py-2 text-sm font-bold text-[#f6d77a]">{ar ? 'حصري للأدمن' : 'Admin only'}</p>
+  ) : (
+    <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-extrabold disabled:opacity-50 ${gold}`}>
+      {ar ? 'شراء' : 'Buy'} {item.price} <SiteImage slot="stars" alt="Stars" className="h-5 w-5 object-contain" />
+    </button>
+  ));
+  const card = (item: Item) => `rounded-2xl border bg-white/5 p-2 text-center ${shown === item.id ? 'border-[#f6d77a]' : 'border-[#e9c36a33]'}`;
   const shownItem = store.items.find((item) => item.id === shown);
   const shownUrl = shownItem ? frameUrl(shownItem.id, shownItem.v) : null;
 
   return (
     <section dir={ar ? 'rtl' : 'ltr'} className="mx-auto mb-28 max-w-md rounded-3xl bg-[#07070a] p-3 text-[#f4efe2] lg:mb-6">
-      <div className="rounded-2xl border border-[#e9c36a33] bg-white/5 p-3 text-center">
-        <div className="mx-auto w-44"><Preview photo={telegramUser?.photo_url} frame={shownUrl} /></div>
-        <b>{telegramUser?.first_name}</b>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {store.items.map((item) => (
-          <div key={item.id} className={`rounded-2xl border bg-white/5 p-2 text-center ${shown === item.id ? 'border-[#f6d77a]' : 'border-[#e9c36a33]'}`}>
-            <button type="button" className="w-full" onClick={() => setSelected(item.id)}>
-              <Preview photo={(item.exclusive && item.photo) || telegramUser?.photo_url} frame={frameUrl(item.id, item.v)} />
-              <b className="text-sm">{ar ? item.name : item.nameEn}</b>
-            </button>
-            {item.owned ? (
-              <button type="button" disabled={busy} onClick={() => equip(store.equipped === item.id ? null : item.id)} className="mt-1 w-full rounded-xl border border-[#e9c36a66] py-2 text-sm font-bold">
-                {store.equipped === item.id ? (ar ? 'إزالة' : 'Remove') : (ar ? 'استخدم' : 'Use')}
-              </button>
-            ) : item.exclusive ? (
-              <p className="mt-1 py-2 text-sm font-bold text-[#f6d77a]">{ar ? 'حصري للأدمن' : 'Admin only'}</p>
-            ) : (
-              <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-extrabold disabled:opacity-50 ${gold}`}>
-                {ar ? 'شراء' : 'Buy'} {item.price} <SiteImage slot="stars" alt="Stars" className="h-5 w-5 object-contain" />
-              </button>
-            )}
-          </div>
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-[#e9c36a33] bg-white/5 p-1">
+        {(['avatar', 'bubble'] as const).map((key) => (
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`rounded-xl py-2 text-sm font-extrabold ${tab === key ? gold : ''}`}>
+            {key === 'avatar' ? (ar ? 'إطارات الصورة' : 'Photo frames') : (ar ? 'إطارات الرسائل' : 'Message frames')}
+          </button>
         ))}
       </div>
+      <div className="rounded-2xl border border-[#e9c36a33] bg-white/5 p-3 text-center">
+        {isBubble ? (
+          <div data-no-translate className="flex min-h-20 items-center justify-center">
+            {shown ? <BubbleFrame key={shown} id={shown}><p dir="auto" className="text-sm">{sample}</p></BubbleFrame>
+              : <p className="rounded-2xl border border-white/10 bg-[#17161f] px-3 py-1.5 text-sm">{sample}</p>}
+          </div>
+        ) : (
+          <>
+            <div className="mx-auto w-44"><Preview photo={telegramUser?.photo_url} frame={shownUrl} /></div>
+            <b>{telegramUser?.first_name}</b>
+          </>
+        )}
+      </div>
+      {isBubble ? (
+        <div className="mt-3 space-y-2">
+          {bubbles.map((item) => (
+            <div key={item.id} className={card(item)}>
+              <button type="button" className="flex w-full flex-col items-center gap-1" onClick={() => setSelected(item.id)}>
+                <BubbleFrame id={item.id}><p className="text-sm">{ar ? item.name : item.nameEn}</p></BubbleFrame>
+              </button>
+              {actions(item)}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {store.items.map((item) => (
+            <div key={item.id} className={card(item)}>
+              <button type="button" className="w-full" onClick={() => setSelected(item.id)}>
+                <Preview photo={(item.exclusive && item.photo) || telegramUser?.photo_url} frame={frameUrl(item.id, item.v)} />
+                <b className="text-sm">{ar ? item.name : item.nameEn}</b>
+              </button>
+              {actions(item)}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
