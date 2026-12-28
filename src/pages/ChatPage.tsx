@@ -22,8 +22,9 @@ function Avatar({ message, size }: { message: Message; size: string }) {
 function ProofCard({ message, ar, onDelete }: { message: Message; ar: boolean; onDelete?: () => void }) {
   const [open, setOpen] = useState(false);
   const proof = message.proof!;
-  const isUrl = /^https:\/\//i.test(proof.txid);
-  const short = proof.txid.length > 18 ? `${proof.txid.slice(0, 8)}…${proof.txid.slice(-6)}` : proof.txid;
+  const txid = proof.txid ?? '';
+  const isUrl = /^https:\/\//i.test(txid);
+  const short = txid.length > 18 ? `${txid.slice(0, 8)}…${txid.slice(-6)}` : txid;
   return (
     <article className="mx-auto w-full max-w-[320px] rounded-2xl border border-transparent px-3 py-2.5 shadow-[0_10px_28px_#000a,0_0_22px_#e9c36a26] [background:linear-gradient(#100e0a,#0c0b0d)_padding-box,linear-gradient(120deg,#fff3c4,#8a641b_30%,#3a2d10_55%,#f6d77a_85%,#8a641b)_border-box]">
       <div className="flex items-center gap-3">
@@ -37,14 +38,16 @@ function ProofCard({ message, ar, onDelete }: { message: Message; ar: boolean; o
           <span className="block text-[9px] tracking-[3px] text-[#e9c36a]">{proof.currency}</span>
         </div>
       </div>
-      <div dir="ltr" className="mt-2 flex items-center gap-2">
+      {(txid || onDelete) && <div dir="ltr" className="mt-2 flex items-center justify-end gap-2">
+        {txid && <>
         <span className="text-[9px] text-[#e9c36a]">TXID</span>
-        <span className={`min-w-0 flex-1 text-[10px] text-white/60 ${open ? 'select-all break-all' : 'truncate'}`}>{open ? proof.txid : short}</span>
-        <button type="button" onClick={() => (isUrl ? window.open(proof.txid, '_blank', 'noreferrer') : setOpen(!open))} className="rounded-full border border-[#e9c36a55] px-3 py-0.5 text-[10px] text-[#f6d77a]">
+        <span className={`min-w-0 flex-1 text-[10px] text-white/60 ${open ? 'select-all break-all' : 'truncate'}`}>{open ? txid : short}</span>
+        <button type="button" onClick={() => (isUrl ? window.open(txid, '_blank', 'noreferrer') : setOpen(!open))} className="rounded-full border border-[#e9c36a55] px-3 py-0.5 text-[10px] text-[#f6d77a]">
           {open ? (ar ? 'إغلاق' : 'Close') : (ar ? 'فتح' : 'Open')}
         </button>
+        </>}
         {onDelete && <button type="button" onClick={onDelete} aria-label={ar ? 'حذف' : 'Delete'} className="text-white/40"><Trash2 className="h-3.5 w-3.5" /></button>}
-      </div>
+      </div>}
     </article>
   );
 }
