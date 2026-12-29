@@ -93,7 +93,7 @@ export async function serveSiteImage(req, res, slotValue) {
   const bytes = Buffer.from(row.data, 'base64');
   res.setHeader('Content-Type', row.mime === 'image/png' || row.mime === 'image/webp' ? row.mime : 'image/jpeg');
   res.setHeader('Content-Length', String(bytes.length));
-  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.status(200).end(bytes);
 }

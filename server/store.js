@@ -289,7 +289,7 @@ export async function serveFrameImage(res, id) {
     `SELECT value->>'mime' AS mime, value->>'data' AS data FROM vr_platform_settings WHERE key = $1`, [`${IMAGE_KEY}${id}`]);
   if (!row?.data) throw new HttpError(404, 'Not found');
   res.setHeader('Content-Type', row.mime === 'image/png' ? 'image/png' : 'image/webp');
-  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.status(200).end(Buffer.from(row.data, 'base64'));
 }
