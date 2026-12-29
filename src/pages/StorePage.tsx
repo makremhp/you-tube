@@ -80,9 +80,9 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
   const equippedId = isBubble ? store.equippedBubble ?? null : store.equipped;
   const picked = selected && (isBubble ? bubbles : store.items).some((item) => item.id === selected) ? selected : null;
   const shown = picked ?? equippedId;
-  const sample = telegramUser?.first_name?.slice(0, 12) || (ar ? 'مرحباً' : 'Hello');
+  const sample = ar ? 'مساء الخير يا جماعة' : 'Good evening all';
   const useButton = (item: Item) => (
-    <button type="button" disabled={busy} onClick={() => equip(equippedId === item.id ? null : item.id, tab)} className="mt-1 w-full rounded-xl border border-[#e9c36a66] py-2 text-sm font-bold">
+    <button type="button" disabled={busy} onClick={() => equip(equippedId === item.id ? null : item.id, tab)} className={`mt-1 rounded-xl border border-[#e9c36a66] text-sm font-bold ${isBubble ? 'px-5 py-1.5' : 'w-full py-2'}`}>
       {equippedId === item.id ? (ar ? 'إزالة' : 'Remove') : item.trial ? (ar ? 'جرّب مجاناً' : 'Try free') : (ar ? 'استخدم' : 'Use')}
     </button>
   );
@@ -91,7 +91,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
   ) : (
     <>
       {item.trial && useButton(item)}
-      <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-extrabold disabled:opacity-50 ${gold}`}>
+      <button type="button" disabled={busy} onClick={() => buy(item)} className={`mt-1 flex items-center justify-center gap-1 rounded-xl text-sm font-extrabold disabled:opacity-50 ${isBubble ? 'px-5 py-1.5' : 'w-full py-2'} ${gold}`}>
         {ar ? 'شراء' : 'Buy'} {item.price} <SiteImage slot="stars" alt="Stars" className="h-5 w-5 object-contain" />
       </button>
     </>
@@ -135,7 +135,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
               <button type="button" className="flex w-full flex-col items-center gap-1" onClick={() => setSelected(item.id)}>
                 <BubbleFrame id={item.id}><p className="text-sm">{ar ? item.name : item.nameEn}</p></BubbleFrame>
               </button>
-              {actions(item)}
+              <div className="flex flex-wrap justify-center gap-2">{actions(item)}</div>
             </div>
           ))}
         </div>
