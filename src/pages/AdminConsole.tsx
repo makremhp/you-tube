@@ -597,7 +597,9 @@ async function prepareSiteImage(file: File): Promise<string> {
    if (!context) throw new Error('المتصفح لا يدعم معالجة الصور');
    if (asJpeg) { context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height); }
    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-   const dataUrl = asJpeg ? canvas.toDataURL('image/jpeg', 0.88) : canvas.toDataURL('image/png');
+   const webp = canvas.toDataURL('image/webp', 0.86);
+   // Safari لا يدعم إنتاج WEBP فيعود إلى JPG أو PNG.
+   const dataUrl = webp.startsWith('data:image/webp') ? webp : asJpeg ? canvas.toDataURL('image/jpeg', 0.88) : canvas.toDataURL('image/png');
    if (dataUrl.length <= MAX_SITE_IMAGE_CHARS) return dataUrl;
   }
   throw new Error('تعذر تصغير الصورة بما يكفي، اختر صورة أصغر');
