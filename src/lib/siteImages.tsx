@@ -9,15 +9,15 @@ import { apiGet } from '@/lib/api';
 export type SiteImageSlot = 'logo' | 'stars' | 'web3' | 'binance' | 'balance' | 'monetag' | 'adstera' | 'maintenance' | 'banned';
 
 export const SITE_IMAGE_SLOTS: Array<{ slot: SiteImageSlot; label: string; where: string; file: string; width: number; height: number }> = [
-  { slot: 'logo', label: 'شعار المنصة', where: 'الشريط العلوي والقائمة الجانبية (بجانب اسم VidReward)', file: 'vidreward-mark.png', width: 40, height: 40 },
-  { slot: 'stars', label: 'محفظة Stars', where: 'صفحة الإيداع (نجوم تيليجرام) وسجل المعاملات', file: 'stars-wallet.png', width: 40, height: 40 },
-  { slot: 'web3', label: 'محفظة Web3', where: 'صفحتا الإيداع والسحب وسجل المعاملات', file: 'web3-wallet.png', width: 40, height: 40 },
-  { slot: 'binance', label: 'محفظة Binance', where: 'صفحة السحب وسجل المعاملات', file: 'binance-wallet.png', width: 40, height: 40 },
-  { slot: 'balance', label: 'رصيد بالدولار', where: 'بطاقات الرصيد', file: 'dollar-balance.png', width: 40, height: 40 },
+  { slot: 'logo', label: 'شعار المنصة', where: 'الشريط العلوي والقائمة الجانبية (بجانب اسم VidReward)', file: 'vidreward-mark.webp', width: 40, height: 40 },
+  { slot: 'stars', label: 'محفظة Stars', where: 'صفحة الإيداع (نجوم تيليجرام) وسجل المعاملات', file: 'stars-wallet.webp', width: 40, height: 40 },
+  { slot: 'web3', label: 'محفظة Web3', where: 'صفحتا الإيداع والسحب وسجل المعاملات', file: 'web3-wallet.webp', width: 40, height: 40 },
+  { slot: 'binance', label: 'محفظة Binance', where: 'صفحة السحب وسجل المعاملات', file: 'binance-wallet.webp', width: 40, height: 40 },
+  { slot: 'balance', label: 'رصيد بالدولار', where: 'بطاقات الرصيد', file: 'dollar-balance.webp', width: 40, height: 40 },
   { slot: 'monetag', label: 'شعار Monetag', where: 'بطاقة إعلانات Monetag في صفحة Ads', file: 'monetag-logo.jpg', width: 44, height: 44 },
   { slot: 'adstera', label: 'شعار Adsterra', where: 'بطاقة إعلانات Adsterra في صفحة Ads', file: 'adstera-logo.jpeg', width: 44, height: 44 },
-  { slot: 'maintenance', label: 'صورة الصيانة', where: 'شاشة «المنصة تحت الصيانة»', file: 'maintenance-work.png', width: 224, height: 224 },
-  { slot: 'banned', label: 'صورة الحظر', where: 'شاشة «تم حظر حسابك»', file: 'account-banned.png', width: 224, height: 224 },
+  { slot: 'maintenance', label: 'صورة الصيانة', where: 'شاشة «المنصة تحت الصيانة»', file: 'maintenance-work.webp', width: 224, height: 224 },
+  { slot: 'banned', label: 'صورة الحظر', where: 'شاشة «تم حظر حسابك»', file: 'account-banned.webp', width: 224, height: 224 },
 ];
 
 const CACHE_KEY = 'vr-site-images-v2';
