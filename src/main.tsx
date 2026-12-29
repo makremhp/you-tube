@@ -8,6 +8,9 @@ import { retryFailedImages } from '@/lib/images';
 import './index.css';
 
 retryFailedImages();
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* التطبيق يعمل بدونه */ });
+}
 
 createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.
