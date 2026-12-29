@@ -3,11 +3,14 @@ import { SiteImage } from '@/lib/siteImages';
 import { apiGet, apiPost } from '@/lib/api';
 import { useLanguage } from '@/i18n';
 import { frameUrl, setEquippedFrame } from '@/lib/avatarFrame';
+import { StoreSkeleton } from '@/components/skeleton';
 import { BubbleFrame } from '@/components/bubble-frame';
 import type { TelegramUser } from '@/legacy/shared';
 
 type Item = { id: string; name: string; nameEn: string; price?: number; owned: boolean; v: string | null; exclusive?: boolean; photo?: string | null; trial?: boolean };
 type Store = { items: Item[]; equipped: string | null; equippedVersion: string | null; bubbles?: Item[]; equippedBubble?: string | null; free?: { active: boolean; until: string | null } };
+// آخر رد يبقى في الذاكرة ليظهر المتجر فورًا عند العودة إليه، ثم يُحدَّث.
+let cached: Store | null = null;
 const gold = 'bg-gradient-to-br from-[#f6d77a] to-[#a8741f] text-[#1a1204]';
 
 function Preview({ photo, frame }: { photo?: string; frame: string | null }) {
@@ -24,7 +27,7 @@ function Preview({ photo, frame }: { photo?: string; frame: string | null }) {
 export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUser | null; onNotify: (text: string) => void }) {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const [store, setStore] = useState<Store | null>(null);
+  const [store, setStore] = useState<Store | null>(cached);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -32,6 +35,7 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
 
   const load = async () => {
     const data = await apiGet<Store>('store');
+    cached = data;
     setStore(data);
     setEquippedFrame(data.equipped && frameUrl(data.equipped, data.equippedVersion));
     return data;
@@ -73,8 +77,8 @@ export function StorePage({ telegramUser, onNotify }: { telegramUser: TelegramUs
     setBusy(false);
   };
 
-  if (failed) return <p className="p-6 text-center text-sm">{ar ? 'تعذر تحميل المتجر.' : 'Could not load the store.'}</p>;
-  if (!store) return <p className="p-6 text-center text-sm">…</p>;
+  if (failed && !store) return <p className="p-6 text-center text-sm">{ar ? 'تعذر تحميل المتجر.' : 'Could not load the store.'}</p>;
+  if (!store) return <StoreSkeleton />;
   const bubbles = store.bubbles ?? [];
   const isBubble = tab === 'bubble';
   const equippedId = isBubble ? store.equippedBubble ?? null : store.equipped;

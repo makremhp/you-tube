@@ -4,10 +4,14 @@ import { ArrowRight, ArrowUp, Check, Trash2, UserRound } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 import { useLanguage } from '@/i18n';
 import { frameUrl } from '@/lib/avatarFrame';
+import { ChatSkeleton } from '@/components/skeleton';
 import { BubbleFrame } from '@/components/bubble-frame';
 
 type Message = { id: number; text: string; name: string; photoUrl: string | null; frame: string | null; frameVersion: string | null; bubble: string | null; mine: boolean; createdAt: string; admin: boolean; proof: { amount: string; currency: string; txid: string; username: string | null } | null };
 type Chat = { isAdmin: boolean; messages: Message[]; online: { count: number; photos: (string | null)[] } };
+
+// آخر الرسائل تبقى في الذاكرة لتظهر فورًا عند إعادة فتح المحادثة.
+let cached: Chat | null = null;
 
 function Avatar({ message, size }: { message: Message; size: string }) {
   return (
@@ -64,14 +68,14 @@ const withLinks = (text: string) => text.split(/(\s+)/).map((part, i) => (linkPa
 export function ChatPage({ onClose }: { onClose: () => void }) {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const [chat, setChat] = useState<Chat | null>(null);
+  const [chat, setChat] = useState<Chat | null>(cached);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
-  const load = () => apiGet<Chat>('chat').then(setChat);
+  const load = () => apiGet<Chat>('chat').then((data) => { cached = data; setChat(data); });
   useEffect(() => {
     let timer = 0;
     let active = true;
@@ -132,6 +136,7 @@ export function ChatPage({ onClose }: { onClose: () => void }) {
       </header>
       {/* data-no-translate: رسائل المستخدمين لا تُترجم ولا تُستبدل */}
       <div ref={list} data-no-translate onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="flex-1 space-y-3 overflow-y-auto px-3.5 py-4">
+        {!chat && <ChatSkeleton />}
         {chat && !chat.messages.length && <p className="text-center text-sm text-white/50">{ar ? 'ابدأ المحادثة' : 'Start the conversation'}</p>}
         {chat?.messages.map((m) => (m.proof ? (
           <ProofCard key={m.id} message={m} ar={ar} onDelete={chat.isAdmin ? () => void remove(m.id) : undefined} />
