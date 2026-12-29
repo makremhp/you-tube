@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { SiteImage } from '@/lib/siteImages';
 import { frameUrl } from '@/lib/avatarFrame';
+import { compressImage } from '@/lib/images';
 import { bubbleUrl } from '@/components/bubble-frame';
 
 type Item = { id: string; name: string; price: number; active: boolean; v: string | null; custom?: boolean; type?: 'avatar' | 'bubble' };
@@ -72,10 +73,42 @@ export function StoreSettingsPanel({ announce }: { announce: (text: string) => v
   const freeButton = 'min-h-11 rounded-xl border border-emerald-600 px-3 text-xs font-bold text-emerald-700 disabled:opacity-50';
   const upload = (file: File | undefined, done: (image: string) => void) => {
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { announce('حجم الصورة أكبر من 2MB'); return; }
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result));
-    reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) { announce('حجم الصورة أكبر من 10MB'); return; }
+    void compressImage(file).then(done).catch(() => announce('تعذر قراءة الصورة'));
+  };
+  // يضغط الصور المرفوعة سابقًا واحدة واحدة، ولا يستبدل إلا ما يصغر بوضوح.
+  const compressAll = async () => {
+    setSaving(true);
+    const frames = [
+      ...value.items.filter((item) => item.type !== 'bubble').map((item) => ({ id: item.id, v: item.v })),
+      { id: 'admin', v: value.adminFrame?.v ?? null },
+    ].filter((frame) => frame.v);
+    let done = 0;
+    let failed = 0;
+    for (const frame of frames) {
+      try {
+        const response = await fetch(frameUrl(frame.id, frame.v));
+        if (!response.ok) throw new Error(String(response.status));
+        const blob = await response.blob();
+        const image = await compressImage(blob);
+        // طول base64 يساوي تقريبًا 4/3 حجم الملف.
+        if (image.length * 0.75 > blob.size * 0.9) continue;
+        await apiPatch('admin/settings/frame-image', { id: frame.id, image });
+        done += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    try {
+      const next = await apiGet<Settings>('admin/settings/store');
+      // تبقى الأسعار غير المحفوظة كما كتبتها.
+      setValue({ ...next, items: next.items.map((item) => {
+        const old = value.items.find((entry) => entry.id === item.id);
+        return old ? { ...item, price: old.price, active: old.active } : item;
+      }) });
+    } catch { /* يظهر الجديد عند إعادة فتح الصفحة */ }
+    announce(failed ? `ضُغطت ${done} صورة وفشلت ${failed}` : `ضُغطت ${done} صورة`);
+    setSaving(false);
   };
   const imageCell = (id: string, v: string | null, custom = false) => (
     <div className="flex items-center gap-2">
@@ -105,6 +138,7 @@ export function StoreSettingsPanel({ announce }: { announce: (text: string) => v
         </div>
         {free && <button type="button" disabled={saving} onClick={() => void setFree(0)} className="min-h-11 w-full rounded-xl bg-rose-600 px-4 text-xs font-bold text-white disabled:opacity-50">إيقاف المجاني</button>}
       </div>
+      <button type="button" disabled={saving} onClick={() => void compressAll()} className="mb-3 min-h-11 w-full rounded-xl border border-[#1557ee] px-4 text-xs font-bold text-[#1557ee] disabled:opacity-50">ضغط صور الإطارات المرفوعة</button>
       <p className="mb-3 text-xs text-slate-500">الصورة البديلة: PNG أو WEBP مربعة بخلفية شفافة، ووسطها فارغ، حتى 2MB.</p>
       <div className="mb-4 space-y-2 rounded-xl border border-dashed border-amber-300 p-3">
         <b className="text-sm">إضافة إطار جديد</b>
