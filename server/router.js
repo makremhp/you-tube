@@ -59,7 +59,7 @@ import { getAdminTexts, getPublicTexts, setAdminTexts } from './texts.js';
 import { createWheelInvoice, getWheel, getWheelSettings, getWheelSpin, grantWheelSpins, setWheelSettings, spinFree } from './wheel.js';
 import { addFrame, createStoreInvoice, equipFrame, getStore, getStoreSettings, serveFrameImage, setFrameImage, setStoreFree, setStoreSettings } from './store.js';
 import { deleteChat, getChat, getChatLatest, sendChat } from './chat.js';
-import { claimAchievement, getAchievements } from './achievements.js';
+import { claimAchievement, getAchievements, getAchievementSettings, setAchievementSettings } from './achievements.js';
 import { listPublishProofs, submitPublishProof } from './publishing.js';
 import { checkTelegramMembershipOnEntry, sweepTelegramMemberships } from './membership.js';
 import { readPositiveInteger, readText } from './validation.js';
@@ -244,6 +244,7 @@ export async function dispatch(req, res) {
     if (key === 'withdrawals') return listWithdrawals(req, res);
     if (key === 'admin/state') return adminState(req, res);
     if (key === 'admin/settings/wheel') return getWheelSettings(req, res);
+    if (key === 'admin/settings/achievements') return getAchievementSettings(req, res);
     if (key === 'admin/ad-stats') return adminAdStats(req, res);
     if (key === 'admin/notifications/catalog') return handleNotificationPreview(req, res, query);
     if (key === 'admin/notifications/images') return listNotificationImages(req, res);
@@ -302,6 +303,7 @@ export async function dispatch(req, res) {
     if (key === 'admin/settings/withdrawal') return setWithdrawalSettings(req, res);
     if (key === 'admin/settings/deposit') return setDepositSettings(req, res);
     if (key === 'admin/settings/ads') return setAdSettings(req, res);
+    if (key === 'admin/settings/achievements') return setAchievementSettings(req, res);
     if (key === 'admin/settings/ad-codes') return saveAdCodes(req, res);
     if (key === 'admin/settings/rewards') return setTaskRewardSettings(req, res);
     if (key === 'admin/settings/pricing') return setPackagePricing(req, res);
