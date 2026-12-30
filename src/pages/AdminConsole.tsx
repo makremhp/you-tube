@@ -1,5 +1,6 @@
 import { TextsPanel } from '@/components/texts-admin';
 import { StoreSettingsPanel } from '@/components/store-admin';
+import { AchievementSettingsPanel } from '@/components/achievement-admin';
 import { WheelSettingsPanel, WheelSpinsGrant } from '@/components/wheel-admin';
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Activity, CircleDollarSign, Copy, Eye, Megaphone, Search, ShieldCheck, Trash2, Users, Wallet, X, Plus, Code2, RefreshCw, Pencil, Check, Monitor, Layers, ImagePlus, BellRing, ArrowLeft, Send } from 'lucide-react';
@@ -404,7 +405,7 @@ export function AdminConsole({ activeScreen, onPageChange }: { activeScreen: str
      {adStats&&<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="ad-stats-cards">{cards.map(([label,value,note])=><div key={label} className="rounded-2xl bg-white p-4"><div className="text-[11px] font-bold text-slate-500">{label}</div><div className="mt-1 font-mono text-3xl font-extrabold text-[#1557ee]">{nf(value)}</div><div className="mt-1 text-[10px] text-slate-400">{note}</div></div>)}</div>}
      {adStats&&table(['اليوم','إعلانات Monetag','أزواج Monetag','مهام التصفح'],adStats.daily.map(r=><tr key={r.day} className="border-b border-slate-50"><td className={`${cell} font-mono`}>{r.day}</td><td className={`${cell} font-mono`}>{nf(r.monetagAds)}</td><td className={`${cell} font-mono`}>{nf(r.monetagPairs)}</td><td className={`${cell} font-mono`}>{nf(r.browseTasks)}</td></tr>))}</div>;
    }
-    if(page==='settings') return <><SettingsPanel values={data.settings} pricing={pricing} onSave={async v=>{
+    if(page==='settings') return <><AchievementSettingsPanel announce={announce}/><SettingsPanel values={data.settings} pricing={pricing} onSave={async v=>{
       try {
         const withdrawalSettings = await apiPatch<Pick<State['settings'], 'binanceWithdrawMin' | 'web3WithdrawMin'>>('admin/settings/withdrawal', {
           binanceWithdrawMin: Number(v.binanceWithdrawMin),

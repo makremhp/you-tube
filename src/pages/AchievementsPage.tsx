@@ -26,9 +26,10 @@ type AchievementSnapshot = {
   monetagSessions: number;
   claimed: string[];
   claimedToday: string[];
+  settings?: Partial<Record<'monetag_200' | 'monetag_500', { reward: number; target: number }>>;
 };
 
-type AchievementId = 'invite_daily' | 'referrals_20' | 'referrals_50' | 'referrals_100' | 'browse_100' | 'monetag_500';
+type AchievementId = 'invite_daily' | 'referrals_20' | 'referrals_50' | 'referrals_100' | 'browse_100' | 'monetag_200' | 'monetag_500';
 
 type Achievement = {
   id: AchievementId;
@@ -143,17 +144,20 @@ export function AchievementsPage({
       tone: 'blue',
       action: 'browse',
     },
-    {
-      id: 'monetag_500',
-      title: text('أكمل 500 جلسة Monetag', 'Complete 500 Monetag sessions'),
-      description: text('كل مرة ينجح فيها الإعلانان وتُسجَّل مكافأتهما تُحتسب جلسة واحدة.', 'One session counts only after both ads succeed and their reward is recorded.'),
-      reward: 0.02,
-      target: 500,
-      value: current.monetagSessions,
-      icon: Clapperboard,
-      tone: 'violet',
-      action: 'monetag',
-    },
+    ...(['monetag_200', 'monetag_500'] as const).map((id): Achievement => {
+      const { reward, target } = current.settings?.[id] ?? { reward: 0.01, target: id === 'monetag_200' ? 200 : 500 };
+      return {
+        id,
+        title: text(`أكمل ${target} جلسة Monetag`, `Complete ${target} Monetag sessions`),
+        description: text('كل مرة ينجح فيها الإعلانان وتُسجَّل مكافأتهما تُحتسب جلسة واحدة.', 'One session counts only after both ads succeed and their reward is recorded.'),
+        reward,
+        target,
+        value: current.monetagSessions,
+        icon: Clapperboard,
+        tone: 'violet',
+        action: 'monetag',
+      };
+    }),
   ], [current, isArabic]);
 
   const claim = async (task: Achievement) => {
@@ -266,7 +270,7 @@ export function AchievementsPage({
         </div>
         <div className="mt-6 grid grid-cols-3 gap-2.5 sm:mt-8 sm:max-w-[540px] sm:gap-3">
           <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('إجمالي الإحالات', 'Total referrals')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{current.referralsTotal.toLocaleString()}</div></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('إنجازات مستلمة', 'Rewards claimed')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{totalClaimed}<span className="ms-1 text-[10px] font-semibold text-blue-100/60">/ 6</span></div></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('إنجازات مستلمة', 'Rewards claimed')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{totalClaimed}<span className="ms-1 text-[10px] font-semibold text-blue-100/60">/ {tasks.length}</span></div></div>
           <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('جلسات التصفح', 'Browsing sessions')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{current.browsingSessions.toLocaleString()}</div></div>
         </div>
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
@@ -292,7 +296,7 @@ export function AchievementsPage({
       <section className="mt-8 sm:mt-10">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div><div className="text-[10px] font-bold tracking-wide text-[#159b89]">{text('تُستلم مرة واحدة', 'ONE-TIME REWARDS')}</div><h2 className="mt-1 text-[18px] font-extrabold tracking-tight text-[#14254b] sm:text-xl">{text('إنجازات دائمة', 'Lifetime achievements')}</h2></div>
-          <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[9px] font-bold text-slate-500">{text('5 مهام', '5 tasks')}</span>
+          <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[9px] font-bold text-slate-500">{text(`${oneTimeTasks.length} مهام`, `${oneTimeTasks.length} tasks`)}</span>
         </div>
         <div className="grid gap-3.5 lg:grid-cols-2">{loading ? <LoadingCards /> : oneTimeTasks.map(renderCard)}</div>
       </section>
