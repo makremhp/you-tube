@@ -135,7 +135,7 @@ export function AchievementsPage({
     },
     {
       id: 'browse_100',
-      title: text('أكمل 100 عملية تصفّح', 'Complete 100 browsing sessions'),
+      title: text('أكمل 100 عملية تصفّح اليوم', 'Complete 100 browsing sessions today'),
       description: text('تُحتسب جلسات التصفح المكتملة والمسجّلة في رصيدك.', 'Completed, server-recorded browsing sessions count toward this goal.'),
       reward: 0.01,
       target: 100,
@@ -143,12 +143,13 @@ export function AchievementsPage({
       icon: Eye,
       tone: 'blue',
       action: 'browse',
+      daily: true,
     },
     ...(['monetag_200', 'monetag_500'] as const).map((id): Achievement => {
       const { reward, target } = current.settings?.[id] ?? { reward: 0.01, target: id === 'monetag_200' ? 200 : 500 };
       return {
         id,
-        title: text(`أكمل ${target} جلسة Monetag`, `Complete ${target} Monetag sessions`),
+        title: text(`أكمل ${target} جلسة Monetag اليوم`, `Complete ${target} Monetag sessions today`),
         description: text('كل مرة ينجح فيها الإعلانان وتُسجَّل مكافأتهما تُحتسب جلسة واحدة.', 'One session counts only after both ads succeed and their reward is recorded.'),
         reward,
         target,
@@ -156,6 +157,7 @@ export function AchievementsPage({
         icon: Clapperboard,
         tone: 'violet',
         action: 'monetag',
+        daily: true,
       };
     }),
   ], [current, isArabic]);
@@ -186,8 +188,8 @@ export function AchievementsPage({
 
   const todayClaimed = new Set(current.claimedToday);
   const onceClaimed = new Set(current.claimed);
-  const dailyTask = tasks[0];
-  const oneTimeTasks = tasks.slice(1);
+  const dailyTasks = tasks.filter((task) => task.daily);
+  const oneTimeTasks = tasks.filter((task) => !task.daily);
   const totalClaimed = tasks.filter((task) => task.daily ? todayClaimed.has(task.id) : onceClaimed.has(task.id)).length;
   const Arrow = isArabic ? ArrowLeft : ArrowRight;
 
@@ -271,7 +273,7 @@ export function AchievementsPage({
         <div className="mt-6 grid grid-cols-3 gap-2.5 sm:mt-8 sm:max-w-[540px] sm:gap-3">
           <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('إجمالي الإحالات', 'Total referrals')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{current.referralsTotal.toLocaleString()}</div></div>
           <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('إنجازات مستلمة', 'Rewards claimed')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{totalClaimed}<span className="ms-1 text-[10px] font-semibold text-blue-100/60">/ {tasks.length}</span></div></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('جلسات التصفح', 'Browsing sessions')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{current.browsingSessions.toLocaleString()}</div></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[.07] px-3 py-3"><div className="text-[9px] font-medium text-blue-100/65 sm:text-[10px]">{text('تصفّح اليوم', 'Browsing today')}</div><div className="mt-1.5 text-[19px] font-extrabold tabular-nums sm:text-[23px]">{current.browsingSessions.toLocaleString()}</div></div>
         </div>
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
           <span className="text-[10px] leading-5 text-blue-100/60">{text('يتم التحقق من التقدم والمكافآت عبر الخادم.', 'Progress and rewards are verified by the server.')}</span>
@@ -286,10 +288,10 @@ export function AchievementsPage({
 
       <section className="mt-7 sm:mt-9">
         <div className="mb-4 flex items-end justify-between gap-3">
-          <div><div className="text-[10px] font-bold tracking-wide text-[#1557ee]">{text('تتجدد كل يوم', 'RESETS DAILY')}</div><h2 className="mt-1 text-[18px] font-extrabold tracking-tight text-[#14254b] sm:text-xl">{text('إنجاز اليوم', 'Today’s challenge')}</h2></div>
-          <span className="rounded-full border border-blue-100 bg-white px-3 py-1.5 text-[9px] font-bold text-slate-500">{text('مهمة يومية واحدة', '1 daily task')}</span>
+          <div><div className="text-[10px] font-bold tracking-wide text-[#1557ee]">{text('تتجدد كل يوم', 'RESETS DAILY')}</div><h2 className="mt-1 text-[18px] font-extrabold tracking-tight text-[#14254b] sm:text-xl">{text('إنجازات اليوم', 'Today’s challenges')}</h2></div>
+          <span className="rounded-full border border-blue-100 bg-white px-3 py-1.5 text-[9px] font-bold text-slate-500">{text(`${dailyTasks.length} مهام يومية`, `${dailyTasks.length} daily tasks`)}</span>
         </div>
-        <div className="grid gap-3.5 lg:grid-cols-2">{loading ? <LoadingCards /> : renderCard(dailyTask)}</div>
+        <div className="grid gap-3.5 lg:grid-cols-2">{loading ? <LoadingCards /> : dailyTasks.map(renderCard)}</div>
       </section>
 
       <PageBannerAd position="middle" />
@@ -300,7 +302,7 @@ export function AchievementsPage({
         </div>
         <div className="grid gap-3.5 lg:grid-cols-2">{loading ? <LoadingCards /> : oneTimeTasks.map(renderCard)}</div>
       </section>
-      <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-[10px] leading-6 text-slate-500"><BadgeCheck className="mt-1 h-4 w-4 shrink-0 text-[#159b89]" /><p>{text('تُضاف المكافآت إلى رصيدك مرة واحدة بعد التحقق. مكافأة الدعوات اليومية قابلة للاستلام مجددًا في يوم جديد عند استيفاء الشرط.', 'Rewards are credited to your balance once verified. The daily invitation reward can be claimed again on a new day after meeting its goal.')}</p></div>
+      <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-[10px] leading-6 text-slate-500"><BadgeCheck className="mt-1 h-4 w-4 shrink-0 text-[#159b89]" /><p>{text('تُضاف المكافآت إلى رصيدك بعد التحقق. المهام اليومية يتصفّر عدّادها كل يوم (00:00 UTC) ويمكن استلامها من جديد.', 'Rewards are credited once verified. Daily tasks reset every day (00:00 UTC) and can be claimed again.')}</p></div>
       <PageBannerAd position="bottom" />
     </main>
   );
