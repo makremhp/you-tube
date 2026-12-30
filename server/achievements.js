@@ -8,9 +8,9 @@ const TASKS = {
   referrals_20: { reward: 0.04, target: 20, metric: 'referralsTotal' },
   referrals_50: { reward: 0.1, target: 50, metric: 'referralsTotal' },
   referrals_100: { reward: 0.2, target: 100, metric: 'referralsTotal' },
-  browse_100: { reward: 0.01, target: 100, metric: 'browsingSessions' },
-  monetag_200: { reward: 0.01, target: 200, metric: 'monetagSessions' },
-  monetag_500: { reward: 0.01, target: 500, metric: 'monetagSessions' },
+  browse_100: { reward: 0.01, target: 100, metric: 'browsingSessions', daily: true },
+  monetag_200: { reward: 0.01, target: 200, metric: 'monetagSessions', daily: true },
+  monetag_500: { reward: 0.01, target: 500, metric: 'monetagSessions', daily: true },
 };
 
 // القيمة والهدف لمهام Monetag تُعدَّل من لوحة الإدارة، والقيم أعلاه هي الافتراضية.
@@ -61,14 +61,14 @@ async function readProgress(userId) {
     ),
     sql.query(
       `SELECT (
-         COALESCE((SELECT sum(count) FROM vr_ad_rewards WHERE user_id = $1), 0)
-         + COALESCE((SELECT sum(count) FROM vr_monetag_ad_rewards WHERE user_id = $1), 0)
+         COALESCE((SELECT sum(count) FROM vr_ad_rewards WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date), 0)
+         + COALESCE((SELECT sum(count) FROM vr_monetag_ad_rewards WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date), 0)
        )::int AS total`,
       [userId],
     ),
     sql.query(
       `SELECT count(*)::int AS total
-       FROM vr_monetag_reward_credits WHERE user_id = $1`,
+       FROM vr_monetag_reward_credits WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date`,
       [userId],
     ),
     sql.query(
@@ -88,9 +88,9 @@ async function readProgress(userId) {
     browsingSessions: Number(browsing[0]?.total ?? 0),
     monetagSessions: Number(monetag[0]?.total ?? 0),
     claimed: [...new Set(claims
-      .filter((row) => row.achievement_id !== 'invite_daily')
+      .filter((row) => !TASKS[row.achievement_id]?.daily)
       .map((row) => row.achievement_id))],
-    claimedToday: claims.filter((row) => row.achievement_id === 'invite_daily' && row.claimed_today)
+    claimedToday: claims.filter((row) => TASKS[row.achievement_id]?.daily && row.claimed_today)
       .map((row) => row.achievement_id),
   };
 }
@@ -114,10 +114,10 @@ export async function claimAchievement(req, res) {
     referrals_20: `(SELECT count(*) FROM vr_users WHERE invited_by = $1) >= 20`,
     referrals_50: `(SELECT count(*) FROM vr_users WHERE invited_by = $1) >= 50`,
     referrals_100: `(SELECT count(*) FROM vr_users WHERE invited_by = $1) >= 100`,
-    browse_100: `(COALESCE((SELECT sum(count) FROM vr_ad_rewards WHERE user_id = $1), 0)
-      + COALESCE((SELECT sum(count) FROM vr_monetag_ad_rewards WHERE user_id = $1), 0)) >= 100`,
-    monetag_200: `(SELECT count(*) FROM vr_monetag_reward_credits WHERE user_id = $1) >= ${task.target}`,
-    monetag_500: `(SELECT count(*) FROM vr_monetag_reward_credits WHERE user_id = $1) >= ${task.target}`,
+    browse_100: `(COALESCE((SELECT sum(count) FROM vr_ad_rewards WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date), 0)
+      + COALESCE((SELECT sum(count) FROM vr_monetag_ad_rewards WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date), 0)) >= 100`,
+    monetag_200: `(SELECT count(*) FROM vr_monetag_reward_credits WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date) >= ${task.target}`,
+    monetag_500: `(SELECT count(*) FROM vr_monetag_reward_credits WHERE user_id = $1 AND day = (now() AT TIME ZONE 'UTC')::date) >= ${task.target}`,
   }[achievementId];
 
   const rows = await sql.query(

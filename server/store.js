@@ -20,6 +20,8 @@ const CATALOG = [
 // إطارات الرسائل: المعرّف يبدأ بـ bubble- حتى لا يتعارض مع إطارات الصورة (royal و sakura موجودان في النوعين).
 // الصور في public/assets/bubbles ومقاسات قصّها في src/components/bubble-frame.tsx.
 const BUBBLE = 'bubble-';
+// إطار رسائل الأدمن: لا يُباع، يستخدمه الأدمن فقط.
+const ADMIN_BUBBLE = `${BUBBLE}admin`;
 const BUBBLES = [
   ['royal', 'الملكي', 'Royal', 3], ['pirate', 'القراصنة', 'Pirate', 3],
   ['sakura', 'الساكورا', 'Sakura', 3], ['hiphop', 'الهيب هوب', 'Hip hop', 3],
@@ -65,7 +67,7 @@ async function imageVersions() {
 async function ownedIds(userId) {
   const rows = await sql.query(`SELECT item_id FROM vr_store_purchases WHERE user_id = $1 AND status = 'paid'`, [userId]);
   const owned = new Set(rows.map((row) => row.item_id));
-  if (isAdmin(userId)) owned.add(ADMIN_FRAME);
+  if (isAdmin(userId)) owned.add(ADMIN_FRAME).add(ADMIN_BUBBLE);
   return owned;
 }
 
@@ -91,7 +93,10 @@ export async function getStore(req, res) {
     ].map((item) => ({ ...item, v: versions.get(item.id) ?? null })),
     equipped,
     equippedVersion: versions.get(equipped) ?? null,
-    bubbles: visible.filter((item) => item.type === 'bubble'),
+    bubbles: [
+      { id: ADMIN_BUBBLE, name: 'رسالة الأدمن', nameEn: 'Admin message', exclusive: true, owned: owned.has(ADMIN_BUBBLE), v: null },
+      ...visible.filter((item) => item.type === 'bubble'),
+    ],
     equippedBubble: current('bubble'),
     free,
   });
