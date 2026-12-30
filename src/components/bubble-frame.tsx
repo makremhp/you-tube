@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 // مقاسات كل رسم بوحدة بكسل الصورة الأصلية:
 // w,h أبعادها، slices حدود الأجزاء المتمددة، pad المساحة المحجوزة للزخارف [أعلى، يمين، أسفل، يسار]، height ارتفاع العرض.
 const FRAMES: Record<string, { w: number; h: number; slices: number[]; pad: number[]; height: number }> = {
+  admin: { w: 2576, h: 976, slices: [760, 880, 1700, 1820], pad: [420, 500, 290, 590], height: 76 },
   royal: { w: 2158, h: 661, slices: [1012, 1100, 1418, 1440], pad: [190, 220, 140, 580], height: 52 },
   pirate: { w: 2045, h: 767, slices: [700, 800, 1245, 1320], pad: [170, 420, 130, 550], height: 50 },
   sakura: { w: 2041, h: 732, slices: [730, 840, 1230, 1290], pad: [190, 370, 140, 490], height: 52 },
