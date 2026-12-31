@@ -35,7 +35,7 @@ function ProofCard({ message, ar, onDelete }: { message: Message; ar: boolean; o
       <div className="flex items-center gap-3">
         <Avatar message={message} size="h-10 w-10" />
         <div className="min-w-0 flex-1">
-          <bdi className="block truncate text-[13px] font-bold">{proof.username ?? `${message.name}..`}</bdi>
+          <div className="truncate text-[13px] font-bold"><bdi>{proof.username ?? `${message.name}..`}</bdi></div>
           <span className="flex items-center gap-1 text-[10px] font-bold text-[#3ee6a0]"><Check className="h-3 w-3" strokeWidth={4} />{ar ? 'سحب مكتمل' : 'Withdrawal completed'}</span>
         </div>
         <div dir="ltr" className="text-end">
