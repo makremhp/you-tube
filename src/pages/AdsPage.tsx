@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
-  Clock3,
   Gift,
   Zap,
 } from 'lucide-react';
@@ -325,7 +324,6 @@ function RewardAdCard({
   reward,
   completed,
   limit,
-  seconds,
   blocked,
   isArabic,
   onStart,
@@ -343,60 +341,46 @@ function RewardAdCard({
   onStart: () => void;
 }) {
   const isComplete = completed >= limit;
-  const progress = limit > 0 ? Math.min(100, Math.round((completed / limit) * 100)) : 100;
-  const isMonetagCard = provider === 'monetag';
-  const startLabel = isMonetagCard ? (isArabic ? 'شاهد' : 'Watch') : (isArabic ? 'ابدأ التصفح' : 'Start browsing');
   const isMonetag = provider === 'monetag';
+  const name = isMonetag ? 'Monetag' : 'Adsterra';
+  const startLabel = isArabic ? `مشاهدة إعلان ${name}` : `Watch ${name} ad`;
+  const note = description || (isArabic ? 'أكمل جلسة الإعلان لتُضاف المكافأة.' : 'Complete the ad session to get the reward.');
+  const cells = [
+    [isArabic ? 'شاهدت' : 'Watched', `${completed}/${limit}`],
+    [isArabic ? 'المتبقي' : 'Left', String(Math.max(0, limit - completed))],
+    [isArabic ? 'ربحت اليوم' : 'Earned today', formatReward(completed * reward)],
+  ];
 
   return (
-    <section
-      data-testid="card-task-adstera"
-      className={`relative isolate overflow-hidden rounded-2xl border p-3 text-white shadow-xl transition duration-200 hover:-translate-y-0.5 ${isMonetag?'border-violet-300/35 bg-[radial-gradient(circle_at_94%_0%,rgba(167,139,250,.27),transparent_8rem),linear-gradient(135deg,#31215f_0%,#241943_58%,#17152c_100%)] shadow-violet-950/20':'border-red-400/40 bg-[radial-gradient(circle_at_94%_0%,rgba(248,90,90,.22),transparent_8rem),linear-gradient(135deg,#64221f_0%,#361a20_58%,#1d131e_100%)] shadow-red-950/20'}`}
-    >
-      <div className="relative z-10 flex items-center gap-3 rounded-xl px-1.5 py-1">
-        <SiteImageBox slot={isMonetag ? 'monetag' : 'adstera'} base={{ width: 44, height: 44 }} className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg">
-            <SiteImage
-            slot={isMonetag ? 'monetag' : 'adstera'}
-            alt={isMonetag ? 'Monetag' : 'Adsterra'}
-            className="h-full w-full object-cover"
-          />
-        </SiteImageBox>
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-2">
-            {label && <span className={`text-[9px] font-bold uppercase tracking-[.13em] ${isMonetag?'text-violet-200':'text-[#f6c453]'}`}>{label}</span>}
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold text-blue-100/75">
-              {isMonetag?'Monetag':'Adsterra'}
-            </span>
+    <div className="drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
+      <section
+        data-testid="card-task-adstera"
+        className={`space-y-3 px-4 py-3 text-[#1C2650] [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%,0_24px)] ${isMonetag ? 'bg-[#E7DEFF]' : 'bg-[#FFE0D3]'}`}
+      >
+        <div className="flex items-center gap-3">
+          <SiteImageBox slot={isMonetag ? 'monetag' : 'adstera'} base={{ width: 52, height: 52 }} className="flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-md">
+            <SiteImage slot={isMonetag ? 'monetag' : 'adstera'} alt={name} className="h-full w-full object-cover" />
+          </SiteImageBox>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-extrabold">{title}</h2>
+            <p className="text-[11px] leading-5">{note}</p>
           </div>
-          <h2 className="truncate text-sm font-bold">{title}</h2>
+          <span dir="ltr" className="shrink-0 text-sm font-extrabold text-[#0F6B4C]">+{formatReward(reward)}</span>
         </div>
-        <span className="shrink-0 rounded-xl bg-[#f6c453] px-2.5 py-1.5 text-center font-mono text-[10px] font-bold leading-4 text-[#17213a]">
-          +{formatReward(reward)}
-        </span>
-      </div>
 
-      <div className="relative z-10 mt-2 px-1">
-        {description && <p className="truncate text-[11px] leading-4 text-blue-100/75">{description}</p>}
-        <div className="mb-1.5 mt-3 flex items-center justify-between text-[10px] font-semibold text-blue-100/75">
-          {isMonetag ? <span /> : <span className="flex items-center gap-1.5">
-            <Clock3 size={13} className="text-cyan-200" />
-            {`${seconds} ${isArabic ? 'ثانية' : 'seconds'}`}
-          </span>}
-          <span data-testid="text-task-limit-adstera" className="font-mono">
-            {completed} / {limit} {isArabic ? 'اليوم' : 'today'}
-          </span>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {cells.map(([cellLabel, value], index) => (
+            <div key={cellLabel} className="rounded-lg bg-white py-1.5 shadow-sm">
+              <div dir="ltr" data-testid={index === 0 ? 'text-task-limit-adstera' : undefined} className="text-sm font-extrabold tabular-nums">{value}</div>
+              <div className="text-[10px] text-[#5B6280]">{cellLabel}</div>
+            </div>
+          ))}
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
-            <div className={`h-full transition-[width] duration-500 ${isMonetag?'bg-violet-300':'bg-[#f6c453]'}`} style={{ width: `${Math.max(progress, progress > 0 ? 4 : 2)}%` }} />
-        </div>
-      </div>
 
-      <div className="relative z-10 mt-3 flex items-center justify-between gap-3 px-1">
-        <span className="text-[10px] text-blue-100/65">{isArabic ? 'يتجدد يومياً' : 'Resets daily'}</span>
         {isComplete ? (
-          <span data-testid="status-task-completed-adstera" className="flex min-h-9 items-center gap-1.5 text-xs font-bold text-emerald-300">
-            <BadgeCheck size={16} />
-            {isArabic ? 'اكتملت اليوم' : 'Done for today'}
+          <span data-testid="status-task-completed-adstera" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-sm font-extrabold text-[#0F6B4C]">
+            <BadgeCheck size={18} />
+            {isArabic ? 'اكتملت اليوم · تتجدد غداً' : 'Done for today'}
           </span>
         ) : (
           <button
@@ -404,14 +388,14 @@ function RewardAdCard({
             disabled={blocked}
             data-testid="button-start-task-adstera"
             onClick={onStart}
-            className={`flex min-h-9 items-center gap-2 rounded-lg px-3 text-[11px] font-bold transition active:scale-[.98] disabled:cursor-not-allowed ${isMonetag?'bg-violet-300 text-[#201544] hover:bg-violet-200':'bg-[#f6c453] text-[#17213a] hover:bg-[#ffdc7e]'}`}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FFC94A] text-[15px] font-extrabold shadow-[inset_0_-4px_0_rgba(0,0,0,.14)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Zap size={14} />
-            {startLabel}
+            <Zap size={16} />
+            {label === (isArabic ? 'غير مهيأ' : 'NOT CONFIGURED') ? label : startLabel}
           </button>
         )}
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
 
@@ -708,7 +692,7 @@ export function AdsPage({
   };
 
   return (
-    <main data-testid="page-ads" aria-label={isArabic ? 'الإعلانات' : 'Ads'} dir={dir} className="mx-auto min-h-[calc(100dvh-7rem)] w-full max-w-[980px] px-4 pb-28 pt-7 text-[#12234b] md:px-8 md:pt-10">
+    <main data-testid="page-ads" aria-label={isArabic ? 'الإعلانات' : 'Ads'} dir={dir} className="mx-auto min-h-[calc(100dvh-7rem)] w-full max-w-[980px] bg-white px-4 pb-32 pt-7 text-[#12234b] md:px-8 md:pt-10">
       <section className="animate-rise">
         <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#1557ee]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#23bdc9]" />
