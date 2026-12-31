@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
   Gift,
-  Zap,
 } from 'lucide-react';
 import { useLanguage } from '@/i18n';
 import { SiteImage, SiteImageBox } from '@/lib/siteImages';
@@ -316,26 +315,26 @@ function AdsterraExperience({
   );
 }
 
-function RewardAdCard({
-  title,
-  description,
-  provider,
-  label,
-  reward,
-  completed,
-  limit,
-  blocked,
-  isArabic,
-  onStart,
-}: {
+function PaperTag({ color, tilt, label, value }: { color: string; tilt: string; label: string; value: string }) {
+  return (
+    <div className="drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
+      <div className={`relative flex w-[104px] flex-col items-center pb-[10px] pt-[18px] [clip-path:polygon(50%_0,100%_14%,100%_100%,0_100%,0_14%)] ${color} ${tilt}`}>
+        <i aria-hidden="true" className="absolute top-2 h-2 w-2 rounded-full bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,.35)]" />
+        <b dir="ltr" className="text-[16px] font-extrabold leading-[1.1]">{value}</b>
+        <span className="text-[11px]">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+function RewardAdCard({ title, description, provider, available, reward, completed, limit, blocked, isArabic, onStart }: {
   title: string;
   description: string;
   provider: AdProvider;
-  label: string;
+  available: boolean;
   reward: number;
   completed: number;
   limit: number;
-  seconds: number;
   blocked: boolean;
   isArabic: boolean;
   onStart: () => void;
@@ -343,8 +342,6 @@ function RewardAdCard({
   const isComplete = completed >= limit;
   const isMonetag = provider === 'monetag';
   const name = isMonetag ? 'Monetag' : 'Adsterra';
-  const startLabel = isArabic ? `مشاهدة إعلان ${name}` : `Watch ${name} ad`;
-  const note = description || (isArabic ? 'أكمل جلسة الإعلان لتُضاف المكافأة.' : 'Complete the ad session to get the reward.');
   const cells = [
     [isArabic ? 'شاهدت' : 'Watched', `${completed}/${limit}`],
     [isArabic ? 'المتبقي' : 'Left', String(Math.max(0, limit - completed))],
@@ -355,32 +352,31 @@ function RewardAdCard({
     <div className="drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
       <section
         data-testid="card-task-adstera"
-        className={`space-y-3 px-4 py-3 text-[#1C2650] [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%,0_24px)] ${isMonetag ? 'bg-[#E7DEFF]' : 'bg-[#FFE0D3]'}`}
+        className={`flex flex-col gap-[10px] px-4 py-3 [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%,0_24px)] ${isMonetag ? 'bg-[#E7DEFF]' : 'bg-[#FFE0D3]'}`}
       >
         <div className="flex items-center gap-3">
-          <SiteImageBox slot={isMonetag ? 'monetag' : 'adstera'} base={{ width: 52, height: 52 }} className="flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-md">
+          <SiteImageBox slot={isMonetag ? 'monetag' : 'adstera'} base={{ width: 52, height: 52 }} className="flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[14px]">
             <SiteImage slot={isMonetag ? 'monetag' : 'adstera'} alt={name} className="h-full w-full object-cover" />
           </SiteImageBox>
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-extrabold">{title}</h2>
-            <p className="text-[11px] leading-5">{note}</p>
+            <h2 className="text-[18px] font-medium [font-family:Tajawal,sans-serif]">{title}</h2>
+            <p className="text-[12px]">{description}</p>
           </div>
-          <span dir="ltr" className="shrink-0 text-sm font-extrabold text-[#0F6B4C]">+{formatReward(reward)}</span>
+          <b dir="ltr" className="shrink-0 text-[15px] font-extrabold text-[#0F6B4C]">+{formatReward(reward)}</b>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {cells.map(([cellLabel, value], index) => (
-            <div key={cellLabel} className="rounded-lg bg-white py-1.5 shadow-sm">
-              <div dir="ltr" data-testid={index === 0 ? 'text-task-limit-adstera' : undefined} className="text-sm font-extrabold tabular-nums">{value}</div>
-              <div className="text-[10px] text-[#5B6280]">{cellLabel}</div>
+        <div className="flex gap-2 text-center">
+          {cells.map(([label, value], index) => (
+            <div key={label} className="flex-1 rounded-lg bg-white px-0.5 py-1.5 shadow-[0_4px_8px_rgba(28,38,80,.15)]">
+              <b dir="ltr" data-testid={index === 0 ? 'text-task-limit-adstera' : undefined} className="block text-[15px] font-extrabold leading-[1.1] tabular-nums">{value}</b>
+              <span className="text-[11px] text-[#5B6280]">{label}</span>
             </div>
           ))}
         </div>
 
         {isComplete ? (
-          <span data-testid="status-task-completed-adstera" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-sm font-extrabold text-[#0F6B4C]">
-            <BadgeCheck size={18} />
-            {isArabic ? 'اكتملت اليوم · تتجدد غداً' : 'Done for today'}
+          <span data-testid="status-task-completed-adstera" className="flex min-h-[50px] items-center justify-center rounded-xl bg-white text-[17px] font-extrabold text-[#0F6B4C]">
+            {isArabic ? 'اكتملت اليوم' : 'Done for today'}
           </span>
         ) : (
           <button
@@ -388,15 +384,28 @@ function RewardAdCard({
             disabled={blocked}
             data-testid="button-start-task-adstera"
             onClick={onStart}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FFC94A] text-[15px] font-extrabold shadow-[inset_0_-4px_0_rgba(0,0,0,.14)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[50px] w-full rounded-xl bg-[#FFC94A] text-[17px] font-extrabold shadow-[inset_0_-4px_0_rgba(0,0,0,.14)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Zap size={16} />
-            {label === (isArabic ? 'غير مهيأ' : 'NOT CONFIGURED') ? label : startLabel}
+            {!available ? (isArabic ? 'غير مهيأ' : 'Not configured') : `▶ ${isArabic ? `مشاهدة إعلان ${name}` : `Watch ${name} ad`}`}
           </button>
         )}
       </section>
     </div>
   );
+}
+
+// الوقت المتبقي حتى منتصف الليل UTC، وهو حدّ اليوم في الخادم.
+function useResetCountdown() {
+  const read = () => {
+    const minutes = Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 60_000);
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  };
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    const timer = window.setInterval(() => setValue(read()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return value;
 }
 
 type MonetagSession = {
@@ -508,6 +517,7 @@ export function AdsPage({
   const hasActiveExperienceAds = activeBannerAds.length > 0 || activeSocialAds.length > 0;
   const limitFor = (provider: AdProvider) => (provider === 'monetag' ? config.monetagLimit : config.adsteraLimit);
   const rewardFor = (provider: AdProvider) => (provider === 'monetag' ? config.monetagReward : config.adsteraReward);
+  const resetIn = useResetCountdown();
 
   useEffect(() => {
     if (activeProvider === 'adstera' && !hasActiveExperienceAds) setActiveProvider(null);
@@ -692,42 +702,41 @@ export function AdsPage({
   };
 
   return (
-    <main data-testid="page-ads" aria-label={isArabic ? 'الإعلانات' : 'Ads'} dir={dir} className="mx-auto min-h-[calc(100dvh-7rem)] w-full max-w-[980px] bg-white px-4 pb-32 pt-7 text-[#12234b] md:px-8 md:pt-10">
-      <section className="animate-rise">
-        <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#1557ee]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#23bdc9]" />
-          {copy.eyebrow}
-        </div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-[#12234b] sm:text-3xl">{copy.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{copy.description}</p>
-      </section>
+    <main data-testid="page-ads" aria-label={isArabic ? 'الإعلانات' : 'Ads'} dir={dir} className="mx-auto flex min-h-[calc(100dvh-7rem)] w-full max-w-[430px] flex-col gap-[14px] bg-white px-4 pb-32 pt-[18px] leading-[1.2] text-[#1C2650] [font-family:Tajawal,sans-serif]">
+      <div className="flex items-center justify-between">
+        <h1 className="text-[26px] font-extrabold [font-family:Tajawal,sans-serif]">{isArabic ? 'الإعلانات' : 'Ads'}</h1>
+        <img src={`${import.meta.env.BASE_URL}vidreward-mark.webp`} alt="" className="h-12 w-12 object-contain" />
+      </div>
+      <p className="text-[13px] text-[#5B6280]">{isArabic ? 'شاهد الإعلان واحصل على مكافأتك. العداد يتجدد يومياً.' : 'Watch an ad and get your reward. Counts reset daily.'}</p>
 
-      <div className="mt-4 space-y-3">
+      <div className="flex justify-between px-2">
+        <PaperTag color="bg-[#FFE3A3]" tilt="-rotate-3" label={isArabic ? 'إعلانات اليوم' : 'Ads today'} value={String(daily.adstera + daily.monetag)} />
+        <PaperTag color="bg-[#CDEBD9]" tilt="rotate-1" label={isArabic ? 'ربح اليوم' : 'Earned today'} value={formatReward(daily.adstera * config.adsteraReward + daily.monetag * config.monetagReward)} />
+        <PaperTag color="bg-[#FFD2C7]" tilt="rotate-3" label={isArabic ? 'يتجدد بعد' : 'Resets in'} value={resetIn} />
+      </div>
+
         {(['adstera','monetag'] as const).map(provider => {
           const available = provider === 'monetag' || adsFor(provider).length > 0;
           const name = provider === 'monetag' ? 'Monetag' : 'Adsterra';
-          const completed = daily[provider];
-          const limit = limitFor(provider);
-          const reward = rewardFor(provider);
           return <RewardAdCard
             key={provider}
             provider={provider}
-            title={provider === 'monetag' && isArabic ? 'شاهد إعلانات مونيتاج' : (isArabic ? `شاهد إعلانات ${name}` : `Watch ${name} ads`)}
-            description={provider === 'monetag' ? '' : available
-              ? (isArabic ? `شاهد الإعلان لمدة ${config.browseSeconds} ثانية واربح ${formatReward(reward)} لكل إعلان.` : `Watch for ${config.browseSeconds} seconds and earn ${formatReward(reward)} per ad.`)
-              : (isArabic ? `لا توجد شيفرات ${name} مفعّلة حاليًا.` : `No ${name} ad codes are enabled yet.`)}
-            label={provider === 'monetag' ? '' : available ? (isArabic ? 'شاهد واربح' : 'WATCH & EARN') : (isArabic ? 'غير مهيأ' : 'NOT CONFIGURED')}
-            reward={reward}
-            completed={completed}
-            limit={limit}
-            seconds={config.browseSeconds}
+            title={isArabic ? `إعلانات ${name}` : `${name} ads`}
+            description={provider === 'monetag'
+              ? (isArabic ? 'أكمل جلسة الإعلان لتُضاف المكافأة' : 'Complete the ad session to get the reward')
+              : available
+                ? (isArabic ? `ابقَ في الصفحة ${config.browseSeconds} ثانية حتى ينتهي العداد` : `Stay ${config.browseSeconds} seconds until the timer ends`)
+                : (isArabic ? `لا توجد شيفرات ${name} مفعّلة حاليًا.` : `No ${name} ad codes are enabled yet.`)}
+            available={available}
+            reward={rewardFor(provider)}
+            completed={daily[provider]}
+            limit={limitFor(provider)}
             blocked={activeProvider !== null || monetagBusy || !available}
             isArabic={isArabic}
             onStart={() => startProvider(provider)}
           />;
         })}
         <LuckyWheelCard isArabic={isArabic} blocked={activeProvider !== null || monetagBusy || wheelOpen} onStart={() => setWheelOpen(true)} />
-      </div>
 
       {wheelOpen && (
         <LuckyWheelPage userId={userId} isArabic={isArabic} onReward={onReward} onClose={() => setWheelOpen(false)} />
