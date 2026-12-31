@@ -44,20 +44,16 @@ export function LuckyWheelCard({ isArabic, blocked, onStart }: { isArabic: boole
   const [wheel, setWheel] = useState<Wheel | null>(null);
   // يُعاد التحميل بعد إغلاق صفحة العجلة (blocked يتغير عند فتحها وإغلاقها).
   useEffect(() => { apiGet<Wheel>('wheel').then(setWheel).catch(() => undefined); }, [blocked]);
-  const top = wheel?.prizes?.length ? Math.max(...wheel.prizes.map((p) => p.amount)) : 0.2;
-  const per = wheel?.invitesPerSpin || 2;
-  const done = wheel ? wheel.invited % per : 0;
   return (
-    <div className="drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
-      <section data-testid="card-lucky-wheel" className="flex items-center gap-3 bg-[#FFF0C2] px-4 py-3 text-[#1C2650] [clip-path:polygon(22px_0,100%_0,100%_100%,0_100%,0_22px)]">
-        <img src={`${import.meta.env.BASE_URL}wheel-card.webp`} alt="" className="h-13 w-13 shrink-0 rounded-full object-cover shadow-md" />
+    <div className="rotate-1 drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
+      <section data-testid="card-lucky-wheel" className="flex items-center gap-[10px] bg-[#FFF0C2] px-4 py-3 text-[#1C2650] [clip-path:polygon(20px_0,100%_0,100%_100%,0_100%,0_20px)]">
+        <img src={`${import.meta.env.BASE_URL}wheel-card.webp`} alt="" className="h-[46px] w-[46px] shrink-0 rounded-xl object-contain" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-extrabold">{isArabic ? 'عجلة الحظ' : 'Lucky wheel'} <span dir="ltr" className="text-xs">${top}</span></h2>
-          <p className="text-[11px] leading-5">{isArabic ? `لفاتك: ${wheel?.spins ?? 0} · دعوات اللفة القادمة: ${done}/${per}` : `Spins: ${wheel?.spins ?? 0} · Next: ${done}/${per}`}</p>
-          <p className="text-[10px] text-[#5B6280]">{isArabic ? `اللفة المدفوعة: ${wheel?.stars ?? 5} نجوم` : `Paid spin: ${wheel?.stars ?? 5} Stars`}</p>
+          <h2 className="text-[15px] font-medium [font-family:Tajawal,sans-serif]">{isArabic ? 'عجلة الحظ' : 'Lucky wheel'}</h2>
+          <p className="text-[11px]">{isArabic ? `${wheel?.spins ?? 0} لفّات متاحة` : `${wheel?.spins ?? 0} spins available`}</p>
         </div>
-        <button type="button" disabled={blocked} onClick={onStart} className="min-h-11 shrink-0 rounded-xl bg-[#FFC94A] px-4 text-sm font-extrabold shadow-[inset_0_-4px_0_rgba(0,0,0,.14)] active:scale-[.98] disabled:opacity-50">
-          {isArabic ? 'ابدأ' : 'Start'}
+        <button type="button" disabled={blocked} onClick={onStart} className="min-h-11 shrink-0 bg-[#FFC94A] px-4 text-[14px] font-extrabold [clip-path:polygon(10px_0,100%_0,calc(100%_-_10px)_100%,0_100%)] active:scale-[.98] disabled:opacity-50">
+          {isArabic ? 'افتح' : 'Open'}
         </button>
       </section>
     </div>
