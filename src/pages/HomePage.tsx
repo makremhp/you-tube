@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PaperNav } from '@/components/paper';
 import {
   Award, History, LayoutDashboard, Megaphone, Plus, WalletCards,
 } from 'lucide-react';
@@ -861,7 +862,8 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
                  : screen === 'achievements' && mode === 'viewer' ? <AchievementsPage onNavigate={(next) => setScreen(next)} onNotify={notify} />
                 : screen === 'watch' && mode === 'viewer' ? <ViewerView videos={taskVideos} onSelect={selectVideo} completedVideoIds={completedVideoIds} browserMode={browserEarningPage} />
                     : <CreatorOverview telegramUser={telegramUser} platformCampaigns={platformCampaigns} videos={videos} onAdd={() => setScreen('add')} onDeposit={() => setScreen('deposit')} />}
-           {!browserEarningPage && mode !== 'admin' && <div className="fixed bottom-0 left-0 right-0 z-30 px-2 pb-2 pt-7 drop-shadow-[0_-4px_8px_rgba(28,38,80,.2)] lg:hidden">
+           {!browserEarningPage && mode === 'viewer' && <PaperNav screen={screen} isArabic={language === 'ar'} onNavigate={(next) => setScreen(next)} />}
+          {!browserEarningPage && mode !== 'admin' && mode !== 'viewer' && <div className="fixed bottom-0 left-0 right-0 z-30 px-2 pb-2 pt-7 drop-shadow-[0_-4px_8px_rgba(28,38,80,.2)] lg:hidden">
              <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[#DCE6FF] [clip-path:polygon(0_26px,8%_20px,20%_26px,35%_18px,50%_4px,65%_18px,80%_25px,92%_20px,100%_26px,100%_100%,0_100%)]" />
              <div className={`mx-auto grid max-w-md ${mode === 'viewer' ? 'grid-cols-6' : 'grid-cols-4'} items-end gap-1`}>
               {mode === 'creator' ? (
