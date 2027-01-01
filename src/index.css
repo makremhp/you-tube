@@ -517,3 +517,19 @@ input[type='number']::-webkit-outer-spin-button {
     max-width: 100%;
   }
 }
+/* الأرقام بخط المشروع الأساسي (مثل رقم الرصيد بجانب صورة المستخدم) */
+main[data-testid^='page-'] :is(b, strong, .tabular-nums) { font-family: 'Lemonada', sans-serif; }
+
+/* الطراز الورقي لباقي الصفحات: زاوية مقصوصة وظل ورقي، دون تغيير الترتيب أو المنطق */
+.paper-page { background-color: #fff; }
+.paper-page :is(article, section, div[class*='rounded-2xl'], div[class*='rounded-3xl'], div[class*='rounded-[2'])[class*='rounded'][class*='border'][class*='bg-white']:not([class*='bg-white/']):not(:has(.fixed)) {
+  --paper: #fff0c2;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(135deg, transparent 15px, var(--paper) 0);
+  filter: drop-shadow(0 5px 6px rgba(28, 38, 80, .2));
+}
+.paper-page :is(article, section, div):nth-of-type(4n + 2) { --paper: #e7deff !important; }
+.paper-page :is(article, section, div):nth-of-type(4n + 3) { --paper: #ffe0d3 !important; }
+.paper-page :is(article, section, div):nth-of-type(4n) { --paper: #d8f0e3 !important; }
