@@ -28,6 +28,7 @@ const MORE = [
   ['tiktok-tasks', 'مهام TikTok', 'TikTok tasks', 'button-mobile-tiktok-tasks'],
   ['achievements', 'الإنجازات', 'Achievements', 'button-mobile-achievements'],
   ['withdraw', 'سحب الأرباح', 'Withdraw', 'button-mobile-earnings'],
+  ['withdraw-history', 'سجل السحب', 'Withdraw history', 'button-mobile-withdraw-history'],
   ['publish', 'نظام النشر', 'Publishing', 'button-mobile-publish'],
 ] as const;
 
