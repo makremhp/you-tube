@@ -4,6 +4,7 @@ import {
   Gift,
 } from 'lucide-react';
 import { useLanguage } from '@/i18n';
+import { PaperTag, PaperTags } from '@/components/paper';
 import { SiteImage, SiteImageBox } from '@/lib/siteImages';
 import { apiPost, apiGet } from '@/lib/api';
 import {
@@ -311,18 +312,6 @@ function AdsterraExperience({
           </section>
         </div>
       )}
-    </div>
-  );
-}
-
-function PaperTag({ color, tilt, label, value }: { color: string; tilt: string; label: string; value: string }) {
-  return (
-    <div className="drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
-      <div className={`relative flex w-[104px] flex-col items-center pb-[10px] pt-[18px] [clip-path:polygon(50%_0,100%_14%,100%_100%,0_100%,0_14%)] ${color} ${tilt}`}>
-        <i aria-hidden="true" className="absolute top-2 h-2 w-2 rounded-full bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,.35)]" />
-        <b dir="ltr" className="text-[16px] font-extrabold leading-[1.1]">{value}</b>
-        <span className="text-[11px]">{label}</span>
-      </div>
     </div>
   );
 }
@@ -709,11 +698,11 @@ export function AdsPage({
       </div>
       <p className="text-[13px] text-[#5B6280]">{isArabic ? 'شاهد الإعلان واحصل على مكافأتك. العداد يتجدد يومياً.' : 'Watch an ad and get your reward. Counts reset daily.'}</p>
 
-      <div className="flex justify-between px-2">
+      <PaperTags>
         <PaperTag color="bg-[#FFE3A3]" tilt="-rotate-3" label={isArabic ? 'إعلانات اليوم' : 'Ads today'} value={String(daily.adstera + daily.monetag)} />
         <PaperTag color="bg-[#CDEBD9]" tilt="rotate-1" label={isArabic ? 'ربح اليوم' : 'Earned today'} value={formatReward(daily.adstera * config.adsteraReward + daily.monetag * config.monetagReward)} />
         <PaperTag color="bg-[#FFD2C7]" tilt="rotate-3" label={isArabic ? 'يتجدد بعد' : 'Resets in'} value={resetIn} />
-      </div>
+      </PaperTags>
 
         {(['adstera','monetag'] as const).map(provider => {
           const available = provider === 'monetag' || adsFor(provider).length > 0;
