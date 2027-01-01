@@ -149,7 +149,7 @@ export function DepositPage({
   const statusLabel = invoiceStatus === 'completed' ? t('تم التأكيد تلقائيًا') : invoiceStatus === 'expired' ? t('انتهت صلاحية الفاتورة') : t('جاري المعالجة');
 
   return (
-    <main className="mx-auto w-full max-w-[1080px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="paper-page mx-auto w-full max-w-[1080px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <div className="mb-7">
         <div className="text-xs font-semibold text-[#1557ee]">{t('إدارة الإعلانات')} / {t('إيداع')}</div>
         <h1 className="mt-2 font-display text-2xl font-bold text-[#12234b] md:text-3xl">{t('إيداع رصيد الإعلانات')}</h1>

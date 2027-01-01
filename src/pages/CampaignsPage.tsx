@@ -89,7 +89,7 @@ export function CampaignsPage({
         { icon: CheckCircle2, label: 'الحملات النشطة', value: formatCount(visiblePlatformCampaigns.filter((campaign) => campaign.status === 'نشط').length), tone: 'sand' as const },
       ];
   return (
-    <main className="mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="paper-page mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <section className="animate-rise flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#1557ee]"><span className="h-1.5 w-1.5 rounded-full bg-[#23bdc9]" /> الثلاثاء، ٢٤ ديسمبر ٢٠٢٤</div>

@@ -28,7 +28,7 @@ export function ViewerView({
   const activeVideos = videos.filter((video) => video.status === 'نشط' && !completedVideoIds.has(video.id));
   const totalVideoRewards = activeVideos.reduce((total, video) => total + readRewardAmount(video.reward), 0);
   return (
-    <main className={`browser-watch-shell mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12 ${browserMode ? 'browser-watch-page' : ''}`} dir={dir}>
+    <main className={`paper-page browser-watch-shell mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12 ${browserMode ? 'browser-watch-page' : ''}`} dir={dir}>
       {browserMode && (
         <section className="browser-orientation mb-4 flex items-center gap-3 rounded-2xl border border-blue-100 bg-white px-3 py-2.5 text-right shadow-[var(--shadow-soft)]" aria-label="إرشادات المشاهدة">
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#edf3ff] text-[#1557ee]"><PlaySquare className="h-3.5 w-3.5" /></span>

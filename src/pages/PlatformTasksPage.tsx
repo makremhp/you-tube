@@ -115,7 +115,7 @@ export function PlatformTasksPage({
   }, [joiningId, tasks]);
 
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="paper-page mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <div className="mb-7 flex items-center gap-3">
         <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${isTelegram ? 'bg-[#eaf8fd]' : 'bg-slate-100'}`} style={{ color: brandColor }}>
           <BrandIcon aria-hidden="true" className="h-6 w-6" />

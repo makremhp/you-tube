@@ -71,7 +71,7 @@ export function TikTokTaskPage({
   };
 
   return (
-    <main className="mx-auto w-full max-w-[900px] px-4 pb-28 pt-6 md:px-8 md:pt-9 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="paper-page mx-auto w-full max-w-[900px] px-4 pb-28 pt-6 md:px-8 md:pt-9 lg:px-10 lg:pb-12" dir={dir}>
       <Button
         type="button"
         data-testid="button-back-tiktok-tasks"

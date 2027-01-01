@@ -115,7 +115,7 @@ export function TransactionHistoryView({
 
   return (
     <main
-      className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 md:px-8 md:pt-8 lg:px-10 lg:pb-12"
+      className="paper-page mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 md:px-8 md:pt-8 lg:px-10 lg:pb-12"
       dir={dir}
     >
       <section className={`relative mb-6 overflow-hidden rounded-[26px] p-5 text-white shadow-[0_20px_50px_rgba(18,45,112,.16)] sm:p-7 ${isDeposit ? 'bg-gradient-to-br from-[#112658] via-[#1642a6] to-[#1983ad]' : 'bg-gradient-to-br from-[#102857] via-[#146c83] to-[#159b89]'}`}>

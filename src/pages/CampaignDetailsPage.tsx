@@ -83,7 +83,7 @@ export function CampaignDetailsPage({
   const openLabel = platform === 'youtube' ? 'فتح رابط YouTube' : platform === 'telegram' ? 'فتح قناة Telegram' : 'فتح حساب TikTok';
 
   return (
-    <main dir={dir} className="mx-auto w-full max-w-[1120px] px-4 pb-28 pt-6 md:px-8 md:pt-9 lg:px-10 lg:pb-12">
+    <main dir={dir} className="paper-page mx-auto w-full max-w-[1120px] px-4 pb-28 pt-6 md:px-8 md:pt-9 lg:px-10 lg:pb-12">
       <Button type="button" data-testid="button-campaign-details-back" onClick={onBack} variant="ghost" size="fit" className="mb-5 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-slate-500">
         <ArrowDownLeft className="h-4 w-4" /> العودة إلى إعلاناتي
       </Button>

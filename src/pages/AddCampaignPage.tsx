@@ -137,7 +137,7 @@ export function AddPlatformCampaign({
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="paper-page mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <PlatformSelector selected={platform} onSelect={onSelectPlatform} />
       <div className="mb-7 flex items-center gap-3">
         <Button type="button" data-testid="button-back-add" onClick={onBack} variant="icon" size="icon" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:border-blue-200 hover:text-[#1557ee]" aria-label="العودة">
@@ -332,7 +332,7 @@ export function AddVideo({
 
   if (submitted) {
     return (
-      <main className="mx-auto flex min-h-[calc(100vh-80px)] w-full max-w-[780px] items-center justify-center px-4 py-12" dir={dir}>
+      <main className="paper-page mx-auto flex min-h-[calc(100vh-80px)] w-full max-w-[780px] items-center justify-center px-4 py-12" dir={dir}>
         <div className="animate-rise w-full rounded-[26px] border border-slate-200 bg-white p-7 text-center shadow-[var(--shadow-lift)] md:p-12">
           <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-[#eafbf8] text-[#159b89]"><Check className="h-9 w-9" /></div>
           <div className="mt-6 text-xs font-bold text-[#159b89]">تم النشر بنجاح</div>
@@ -346,7 +346,7 @@ export function AddVideo({
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="paper-page mx-auto w-full max-w-[1180px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <PlatformSelector selected={selectedPlatform} onSelect={setSelectedPlatform} />
       <div className="mb-7 flex items-center gap-3"><Button type="button" data-testid="button-back-add" onClick={onBack} variant="icon" size="icon" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:border-blue-200 hover:text-[#1557ee]" aria-label={t('العودة')}><ArrowDownLeft className="h-4 w-4" /></Button><div><div className="flex items-center gap-1.5 text-xs font-semibold text-[#1557ee]"><SiYoutube aria-hidden="true" className="h-3.5 w-3.5 text-[#FF0000]" />{t('نشر إعلان / إعلان جديد')}</div><h1 className="mt-1 font-display text-2xl font-bold text-[#12234b]">{t('انشر إعلانك')}</h1></div></div>
       <PageBannerAd position="top" />
