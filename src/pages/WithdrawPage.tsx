@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpLeft, CheckCircle2, Clipboard, ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/i18n';
+import { PaperTag, PaperTags } from '@/components/paper';
 import { PageBannerAd } from '@/components/page-banner-ad';
 import { ApiError, apiGet } from '@/lib/api';
 import {
@@ -14,12 +13,15 @@ export function WithdrawPage({
   viewerBalance,
   telegramUser,
   onWithdraw,
+  records,
 }: {
+  records: WithdrawRecord[];
   viewerBalance: number;
   telegramUser: TelegramUser | null;
   onWithdraw: (record: WithdrawRecord) => Promise<void>;
 }) {
-  const { t, language, dir } = useLanguage();
+  const { language, dir } = useLanguage();
+  const ar = language === 'ar';
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<WithdrawMethod>('binance');
   const [destination, setDestination] = useState('');
@@ -108,24 +110,59 @@ export function WithdrawPage({
   };
 
   return (
-    <main className="paper-page mx-auto w-full max-w-[980px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
-      <div className="mb-7"><div className="text-xs font-semibold text-[#1557ee]">مساحة الربح / السحب</div><h1 className="mt-2 font-display text-2xl font-bold text-[#12234b] md:text-3xl">سحب الأرباح</h1><p className="mt-2 text-sm leading-6 text-slate-500">اختر Binance ID أو محفظة Web3 لاستلام أرباحك، ثم أرسل الطلب للمراجعة.</p></div>
-      <PageBannerAd position="top" />
-      <div className="grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
-         <section className="relative overflow-hidden rounded-[24px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)] md:p-8"><div className="flex items-center justify-between"><span className="text-xs font-bold text-blue-100">الرصيد المتاح</span><WalletArtwork method="balance" size="sm" className="h-12 w-12" /></div><div className="mt-7 text-4xl font-bold tracking-tight">{formatUsd(viewerBalance)}</div><p className="mt-2 text-xs leading-5 text-blue-100/65">{minimumLoaded ? `الحد الأدنى للسحب عبر ${method === 'binance' ? 'Binance' : 'Web3'} هو ${minimum} USDT.` : (language === 'ar' ? 'جارٍ تحميل الحد الأدنى للسحب من الخادم…' : 'Loading the withdrawal minimum from the server…')} يتم خصم الرصيد عند إرسال الطلب للمراجعة.</p><div className="mt-8 border-t border-white/10 pt-5"><div className="flex items-center gap-2 text-xs font-bold text-cyan-300"><ShieldCheck className="h-4 w-4" /> تحويل آمن</div><p className="mt-2 text-[11px] leading-5 text-blue-100/60">{method === 'binance' ? 'أرسل الأرباح إلى Binance ID مباشرة دون استخدام عنوان محفظة.' : 'استخدم عنوانًا صحيحًا على شبكة Polygon (USDT).'}</p></div><div className="mt-5 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-[10px] font-bold text-blue-100/75"><WalletArtwork method="binance" size="xs" className="h-7 w-7" />تحويلات Binance سريعة وواضحة</div></section>
-        <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-[var(--shadow-soft)] md:p-8"><div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#eafbf8] text-[#159b89]"><ArrowUpLeft className="h-5 w-5" /></div><div><h2 className="font-display text-lg font-bold text-[#12234b]">بيانات الاستلام</h2><p className="mt-1 text-xs text-slate-400">يتم حفظ الطلب في سجل السحب بحالة قيد المعالجة.</p></div></div>
-           <div className="mt-7 grid grid-cols-2 gap-2">
-             {([
-              { value: 'binance', title: 'Binance ID' },
-               { value: 'web3', title: t('Web3') },
-             ] as Array<{ value: WithdrawMethod; title: string }>).map(({ value, title }) => (
-               <Button type="button" key={value} data-testid={`button-withdraw-method-${value}`} data-selected={method === value} onClick={() => setMethod(value)} variant="unstyled" size="fit" className={`flex w-full min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2.5 text-right transition ${method === value ? 'border-[#1557ee] bg-[#eff4ff] text-[#1557ee]' : 'border-slate-200 text-slate-600 hover:border-blue-200'}`}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white"><WalletArtwork method={value} size="sm" className="h-[26px] w-[26px]" /></span><span className="truncate whitespace-nowrap text-[11px] font-bold">{title}</span>{method === value && <CheckCircle2 className="mr-auto h-4 w-4" />}</Button>
-            ))}
-          </div>
-          <label className="mt-6 block text-xs font-bold text-slate-700">{method === 'binance' ? 'معرّف Binance الرقمي' : 'عنوان محفظة USDT (Polygon)'}<div className="relative mt-2"><Clipboard className="absolute right-4 top-3.5 h-4 w-4 text-slate-400" /><input value={destination} onChange={(event) => setDestination(method === 'binance' ? event.target.value.replace(/\D/g, '') : event.target.value)} inputMode={method === 'binance' ? 'numeric' : 'text'} pattern={method === 'binance' ? '[0-9]*' : undefined} dir="ltr" placeholder={method === 'binance' ? 'مثال: 782946315' : '0x...'} data-testid={method === 'binance' ? 'input-withdraw-binance-id' : 'input-withdraw-address'} className="w-full rounded-xl border border-slate-200 bg-[#fbfcff] py-3 pl-4 pr-11 text-left text-sm outline-none transition placeholder:text-slate-300 focus:border-[#1557ee] focus:ring-4 focus:ring-blue-50" /></div>{destination && !validDestination && <span className="mt-2 block text-[10px] font-medium text-rose-500">{method === 'binance' ? 'أدخل Binance ID رقميًا فقط (3 إلى 20 رقمًا).' : 'أدخل عنوان Polygon صحيحاً مكوناً من 42 رمزاً.'}</span>}</label>
-          <label className="mt-5 block text-xs font-bold text-slate-700">المبلغ (USDT)<div className="relative mt-2"><input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min={minimum} max={viewerBalance} step="0.0001" placeholder="0.00" data-testid="input-withdraw-amount" className="w-full rounded-xl border border-slate-200 bg-[#fbfcff] py-3 pl-16 pr-16 text-center text-sm outline-none transition placeholder:text-slate-300 focus:border-[#1557ee] focus:ring-4 focus:ring-blue-50" /><span className="absolute left-4 top-3 rounded-md bg-[#eafbf8] px-2 py-1 text-[10px] font-bold text-[#159b89]">USDT</span></div></label>
-          <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-[11px] leading-5 text-amber-800"><div className="flex items-center gap-2 font-bold"><ShieldCheck className="h-4 w-4" /> راجع البيانات قبل الإرسال</div><p className="mt-1">ستظهر العملية في سجل السحب بحالة قيد المعالجة، ولا يمكن إلغاؤها بعد بدء التحويل.</p></div><Button type="button" data-testid="button-submit-withdraw" onClick={() => void submit()} disabled={!valid || submitting} variant="primary" size="lg" className="mt-6 flex w-full items-center justify-center gap-2 text-sm font-bold disabled:bg-slate-200 disabled:text-slate-400"><ArrowUpLeft className="h-4 w-4" /> {submitting ? (language === 'ar' ? 'جارٍ الإرسال…' : 'Submitting…') : 'إرسال طلب السحب'}</Button>{message && <div role={messageIsError ? 'alert' : 'status'} className={`mt-4 rounded-xl p-3 text-center text-xs font-bold leading-5 ${messageIsError ? 'bg-rose-50 text-rose-700' : 'bg-[#eafbf8] text-[#159b89]'}`}>{message}</div>}</section>
+    <main dir={dir} className="mx-auto flex w-full max-w-[430px] flex-col gap-[14px] bg-white px-4 pb-32 pt-[18px] leading-[1.2] text-[#1C2650] [font-family:Tajawal,sans-serif]">
+      <div className="flex items-center justify-between">
+        <h1 className="text-[26px] font-extrabold [font-family:Tajawal,sans-serif]">{ar ? 'سحب الأرباح' : 'Withdraw'}</h1>
+        <img src={`${import.meta.env.BASE_URL}vidreward-mark.webp`} alt="" className="h-12 w-12 object-contain" />
       </div>
+      <PageBannerAd position="top" />
+
+      <div className="relative flex h-[190px] flex-col items-center justify-center text-white">
+        {['inset-0 bg-[#DCE6FF]', 'inset-x-4 inset-y-3 bg-[#9DB6FF]', 'inset-x-8 inset-y-6 bg-[#4C6FE8]'].map((layer) => (
+          <div key={layer} aria-hidden="true" className={`absolute rounded-[48%_52%_50%_50%/55%_50%_50%_45%] shadow-[0_6px_10px_rgba(28,38,80,.22)] ${layer}`} />
+        ))}
+        <div className="relative flex flex-col items-center">
+          <WalletArtwork method="balance" size="sm" className="h-[52px] w-[52px]" />
+          <span className="text-[13px]">{ar ? 'المتاح للسحب' : 'Available'}</span>
+          <b dir="ltr" className="text-[40px] font-extrabold">{formatUsd(viewerBalance)}</b>
+        </div>
+      </div>
+
+      <PaperTags>
+        <PaperTag color="bg-[#FFE3A3]" tilt="-rotate-3" label={ar ? 'أقل سحب' : 'Minimum'} value={minimumLoaded ? `$${minimum}` : '…'} />
+        <PaperTag color="bg-[#CDEBD9]" tilt="rotate-1" label={ar ? 'قيد المعالجة' : 'Pending'} value={formatUsd(records.filter((record) => record.status === 'قيد المعالجة').reduce((sum, record) => sum + record.amount, 0))} />
+        <PaperTag color="bg-[#FFD2C7]" tilt="rotate-3" label={ar ? 'طلباتك' : 'Requests'} value={String(records.length)} />
+      </PaperTags>
+
+      <div className="grid grid-cols-2 gap-3">
+        {(['binance', 'web3'] as WithdrawMethod[]).map((value) => (
+          <div key={value} className={`drop-shadow-[0_6px_6px_rgba(28,38,80,.22)] ${value === 'binance' ? '-rotate-2' : 'rotate-2'}`}>
+            <button type="button" data-testid={`button-withdraw-method-${value}`} data-selected={method === value} onClick={() => setMethod(value)} className={`flex w-full flex-col items-center py-3 [clip-path:polygon(22px_0,100%_0,100%_100%,0_100%,0_22px)] ${value === 'binance' ? 'bg-[#FFF0C2]' : 'bg-[#E7DEFF]'}`}>
+              <WalletArtwork method={value} size="sm" className="h-[62px] w-[62px]" />
+              <span className="text-[15px]">{value === 'binance' ? 'Binance' : 'USDT'}</span>
+              <span className={`text-[11px] ${method === value ? 'font-extrabold text-[#0F6B4C]' : ''}`}>{method === value ? (ar ? '✓ مختار' : '✓ Selected') : value === 'binance' ? 'Binance ID' : 'Polygon'}</span>
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
+        <div className="flex flex-col gap-2 bg-[#DCE6FF] px-4 py-3 [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%,0_24px)]">
+          <label className="text-[13px]">{method === 'binance' ? (ar ? 'معرّف Binance الرقمي' : 'Binance ID') : (ar ? 'عنوان محفظة USDT (Polygon)' : 'USDT address (Polygon)')}
+            <input value={destination} onChange={(event) => setDestination(method === 'binance' ? event.target.value.replace(/\D/g, '') : event.target.value)} inputMode={method === 'binance' ? 'numeric' : 'text'} dir="ltr" placeholder={method === 'binance' ? '782946315' : '0x...'} data-testid={method === 'binance' ? 'input-withdraw-binance-id' : 'input-withdraw-address'} className="mt-1 w-full rounded-md bg-white px-3 py-2.5 text-[16px] shadow-[inset_0_2px_5px_rgba(28,38,80,.18)] outline-none focus:ring-2 focus:ring-[#4C6FE8]" />
+          </label>
+          {destination && !validDestination && <span className="text-[11px] text-rose-600">{method === 'binance' ? (ar ? 'أدخل Binance ID رقميًا فقط (3 إلى 20 رقمًا).' : 'Digits only (3 to 20).') : (ar ? 'أدخل عنوان Polygon صحيحاً مكوناً من 42 رمزاً.' : 'Enter a valid 42-character Polygon address.')}</span>}
+          <label className="text-[13px]">{ar ? 'المبلغ (USDT)' : 'Amount (USDT)'}
+            <input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min={minimum} max={viewerBalance} step="0.0001" dir="ltr" placeholder="0.00" data-testid="input-withdraw-amount" className="mt-1 w-full rounded-md bg-white px-3 py-2.5 text-[16px] shadow-[inset_0_2px_5px_rgba(28,38,80,.18)] outline-none focus:ring-2 focus:ring-[#4C6FE8]" />
+          </label>
+          <p className="text-[11px] text-[#5B6280]">{ar ? 'راجع البيانات قبل الإرسال. يُخصم الرصيد عند إرسال الطلب للمراجعة.' : 'Check your details. The balance is deducted when you submit.'}</p>
+        </div>
+      </div>
+
+      <button type="button" data-testid="button-submit-withdraw" onClick={() => void submit()} disabled={!valid || submitting} className="min-h-[52px] bg-[#FFC94A] text-[17px] font-extrabold [clip-path:polygon(16px_0,100%_0,calc(100%_-_16px)_100%,0_100%)] disabled:opacity-50">
+        {submitting ? (ar ? 'جارٍ الإرسال…' : 'Submitting…') : ar ? 'إرسال طلب السحب' : 'Submit request'}
+      </button>
+      {message && <div role={messageIsError ? 'alert' : 'status'} className={`rounded-xl p-3 text-center text-[13px] font-bold ${messageIsError ? 'bg-rose-50 text-rose-700' : 'bg-[#D8F0E3] text-[#0F6B4C]'}`}>{message}</div>}
       <PageBannerAd position="bottom" />
     </main>
   );
