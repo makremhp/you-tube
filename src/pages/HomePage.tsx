@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PaperNav } from '@/components/paper';
 import {
   Award, History, LayoutDashboard, Megaphone, Plus, WalletCards,
 } from 'lucide-react';
@@ -36,6 +35,9 @@ import { WithdrawPage } from '@/pages/WithdrawPage';
 import { AdsPage } from '@/pages/AdsPage';
 import { AchievementsPage } from '@/pages/AchievementsPage';
 import { StorePage } from '@/pages/StorePage';
+import { MorePage } from '@/pages/MorePage';
+import { PaperHero } from '@/components/paper-hero';
+import { PaperNav } from '@/components/paper-nav';
 import { AdminConsole } from '@/pages/AdminConsole';
 
 const WATCH_COMPLETION_RATIO = 0.95;
@@ -843,13 +845,14 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
       <div className={`flex min-h-[100dvh] ${browserEarningPage ? '' : 'lg:gap-5 lg:p-5'}`}>
         {!browserEarningPage && <Sidebar mode={mode} screen={screen} telegramUser={telegramUser} adminEnabled={adminEnabled} onModeChange={changeMode} onNavigate={setScreen} onAdd={openAdvertiserCampaignForm} open={mobileMenu} onClose={() => setMobileMenu(false)} />}
         {!browserEarningPage && mobileMenu && <Button type="button" aria-label="إغلاق خلفية القائمة" data-testid="button-close-menu-overlay" onClick={() => setMobileMenu(false)} variant="unstyled" size="fit" className="fixed inset-0 z-40 bg-[#061333]/30 backdrop-blur-sm lg:hidden" />}
-        <div className={`min-w-0 flex-1 ${browserEarningPage ? '' : 'overflow-hidden rounded-none bg-[#f7f9fc] lg:rounded-[26px] lg:border lg:border-slate-200/80 lg:bg-[#fbfcfe]'}`}>
+        <div className={`min-w-0 flex-1 ${browserEarningPage ? '' : 'paper-ui overflow-hidden rounded-none bg-[#f7f9fc] lg:rounded-[26px] lg:border lg:border-slate-200/80 lg:bg-[#fbfcfe]'}`}>
           {!browserEarningPage && <Header mode={mode} screen={screen} telegramUser={telegramUser} viewerBalance={viewerBalance} advertiserBalance={advertiserBalance} onMenu={() => setMobileMenu(true)} onAdd={openAdvertiserCampaignForm} />}
+          {!browserEarningPage && mode !== 'admin' && <PaperHero screen={screen} language={language} />}
             {mode === 'admin' ? <AdminConsole activeScreen={screen} onPageChange={(page) => setScreen(`admin-${page}` as AppScreen)} />
              : screen === 'add' && mode === 'creator' ? <AddVideo telegramUser={telegramUser} onBack={() => setScreen('campaigns')} onPromotionSubmit={addPromotionCampaign} onSubmit={(video, requestId) => addVideo(video, requestId)} />
             : screen === 'deposit' && mode === 'creator' ? <DepositPage advertiserBalance={advertiserBalance} telegramUser={telegramUser} onDepositRequested={requestDeposit} onDepositCompleted={completeDeposit} onDepositExpired={expireDeposit} />
                 : screen === 'deposit-history' && mode === 'creator' ? <DepositHistoryPage records={depositHistory} onDeposit={() => setScreen('deposit')} />
-                : screen === 'withdraw' && mode === 'viewer' ? <WithdrawPage viewerBalance={viewerBalance} telegramUser={telegramUser} onWithdraw={withdrawEarnings} records={withdrawHistory} />
+                : screen === 'withdraw' && mode === 'viewer' ? <WithdrawPage viewerBalance={viewerBalance} telegramUser={telegramUser} onWithdraw={withdrawEarnings} />
                   : screen === 'withdraw-history' && mode === 'viewer' ? <WithdrawHistoryPage records={withdrawHistory} onWithdraw={() => setScreen('withdraw')} />
              : screen === 'campaigns' && mode === 'creator' ? <CampaignsPage videos={videos} platformCampaigns={platformCampaigns} telegramUser={telegramUser} tab={tab} onTab={setTab} onAdd={() => setScreen('add')} onDetails={(item) => { setSelectedCampaignDetail(item); setScreen('campaign-detail'); }} onDelete={async (id) => { await deleteCampaignById(id); }} />
                : screen === 'campaign-detail' && mode === 'creator' ? <CampaignDetailsPage video={selectedCampaignDetail?.video} campaign={selectedCampaignDetail?.campaign} onBack={() => setScreen('campaigns')} onSaveVideo={(video) => { saveCampaignDetailVideo(video); setSelectedCampaignDetail({ video }); }} onSaveCampaign={(campaign) => { saveCampaignDetailPlatform(campaign); setSelectedCampaignDetail({ campaign }); }} onDelete={deleteCampaignDetail} onToggle={toggleCampaignDetailStatus} />
@@ -858,33 +861,26 @@ export function HomePage({ initialMode, initialScreen, onModeChange }: HomePageP
                        : screen === 'tiktok-task' && mode === 'viewer' && selectedTikTokTask ? <TikTokTaskPage campaign={selectedTikTokTask} proof={taskProofs.find((item) => item.campaignId === selectedTikTokTask.id && item.userId === telegramUser?.id)} onSubmitProof={submitTaskProof} onBack={() => setScreen('tiktok-tasks')} />
                          : screen === 'ads' && mode === 'viewer' ? <AdsPage key={telegramUser?.id ?? 'guest'} userId={telegramUser?.id ?? null} onReward={creditAdReward} onNotify={notify} />
                  : screen === 'publish' && mode === 'viewer' ? <PublishingSystemPage telegramUser={telegramUser} onNotify={notify} />
-                 : screen === 'store' && mode === 'viewer' ? <StorePage telegramUser={telegramUser} onNotify={(text) => notify('warning', text, '')} />
+                 : screen === 'more' && mode === 'viewer' ? <MorePage language={language} onNavigate={(next) => setScreen(next)} />
+                    : screen === 'store' && mode === 'viewer' ? <StorePage telegramUser={telegramUser} onNotify={(text) => notify('warning', text, '')} />
                  : screen === 'achievements' && mode === 'viewer' ? <AchievementsPage onNavigate={(next) => setScreen(next)} onNotify={notify} />
                 : screen === 'watch' && mode === 'viewer' ? <ViewerView videos={taskVideos} onSelect={selectVideo} completedVideoIds={completedVideoIds} browserMode={browserEarningPage} />
                     : <CreatorOverview telegramUser={telegramUser} platformCampaigns={platformCampaigns} videos={videos} onAdd={() => setScreen('add')} onDeposit={() => setScreen('deposit')} />}
-           {!browserEarningPage && mode === 'viewer' && <PaperNav screen={screen} isArabic={language === 'ar'} onNavigate={(next) => setScreen(next)} />}
-          {!browserEarningPage && mode !== 'admin' && mode !== 'viewer' && <div className="fixed bottom-0 left-0 right-0 z-30 px-2 pb-2 pt-7 drop-shadow-[0_-4px_8px_rgba(28,38,80,.2)] lg:hidden">
-             <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[#DCE6FF] [clip-path:polygon(0_26px,8%_20px,20%_26px,35%_18px,50%_4px,65%_18px,80%_25px,92%_20px,100%_26px,100%_100%,0_100%)]" />
-             <div className={`mx-auto grid max-w-md ${mode === 'viewer' ? 'grid-cols-6' : 'grid-cols-4'} items-end gap-1`}>
-              {mode === 'creator' ? (
-                <>
-                   <Button type="button" data-testid="button-mobile-creator" onClick={() => setScreen('campaigns')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[10px] font-bold leading-tight ${screen === 'campaigns' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><LayoutDashboard className="h-5 w-5" /> <span className="max-w-full truncate">{t('إعلاناتي')}</span></Button>
-                   <Button type="button" data-testid="button-mobile-add" onClick={() => setScreen('add')} variant="primary" size="icon" className="mx-auto grid h-11 w-11 -translate-y-4 place-items-center rounded-2xl"><Plus className="h-5 w-5" /></Button>
-                    <Button type="button" data-testid="button-mobile-ad-wallet" onClick={() => setScreen('deposit')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[10px] font-bold leading-tight ${screen === 'deposit' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><WalletCards className="h-5 w-5" /> <span className="max-w-full truncate">{t('إيداع رصيد')}</span></Button>
-                    <Button type="button" data-testid="button-mobile-deposit-history" onClick={() => setScreen('deposit-history')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[10px] font-bold leading-tight ${screen === 'deposit-history' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><History className="h-5 w-5" /> <span className="max-w-full truncate">{t('سجل الإيداع')}</span></Button>
-                </>
-              ) : (
-                <>
-                    <Button type="button" data-testid="button-mobile-earn" onClick={() => setScreen('watch')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[9px] font-bold leading-tight ${screen === 'watch' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><SiYoutube aria-hidden="true" className="h-5 w-5" /> <span className="max-w-full truncate">{t('شاهد واربح')}</span></Button>
-                    <Button type="button" data-testid="button-mobile-telegram-tasks" onClick={() => setScreen('telegram-tasks')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[9px] font-bold leading-tight ${screen === 'telegram-tasks' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><SiTelegram aria-hidden="true" className="h-5 w-5" /> <span className="max-w-full truncate">Telegram</span></Button>
-                    <Button type="button" data-testid="button-mobile-tiktok-tasks" onClick={() => setScreen('tiktok-tasks')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[9px] font-bold leading-tight ${screen === 'tiktok-tasks' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><SiTiktok aria-hidden="true" className="h-5 w-5" /> <span className="max-w-full truncate">TikTok</span></Button>
-                    <Button type="button" data-testid="button-mobile-ads" onClick={() => setScreen('ads')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[9px] font-bold leading-tight ${screen === 'ads' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><Megaphone className="h-5 w-5" /> <span className="max-w-full truncate">Ads</span></Button>
-                    <Button type="button" data-testid="button-mobile-achievements" onClick={() => setScreen('achievements')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[9px] font-bold leading-tight ${screen === 'achievements' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><Award className="h-5 w-5" /> <span className="max-w-full truncate">{t('الإنجازات')}</span></Button>
-                    <Button type="button" data-testid="button-mobile-earnings" onClick={() => setScreen('withdraw')} variant="unstyled" size="fit" className={`flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[9px] font-bold leading-tight ${screen === 'withdraw' ? 'bg-[#FFC94A] text-[#1C2650] shadow-sm' : 'text-[#1C2650]'}`}><WalletCards className="h-5 w-5" /> <span className="max-w-full truncate">{t('سحب الأرباح')}</span></Button>
-                </>
-              )}
-            </div>
-          </div>}
+           {!browserEarningPage && mode !== 'admin' && <PaperNav items={mode === 'creator' ? [
+            { icon: 'list', label: t('إعلاناتي'), active: screen === 'campaigns' || screen === 'campaign-detail', onClick: () => setScreen('campaigns'), testId: 'button-mobile-creator' },
+            { icon: 'plus', label: language === 'ar' ? 'إضافة' : 'Add', active: screen === 'add', onClick: () => setScreen('add'), testId: 'button-mobile-add' },
+            { icon: 'wal', label: language === 'ar' ? 'الإيداع' : 'Deposit', active: screen === 'deposit', onClick: () => setScreen('deposit'), testId: 'button-mobile-ad-wallet' },
+            { icon: 'his', label: language === 'ar' ? 'السجل' : 'History', active: screen === 'deposit-history', onClick: () => setScreen('deposit-history'), testId: 'button-mobile-deposit-history' },
+            { icon: 'chart', label: language === 'ar' ? 'نظرة عامة' : 'Overview', active: screen === 'overview', onClick: () => setScreen('overview'), testId: 'button-mobile-overview' },
+          ] : [
+            { icon: 'watch', label: language === 'ar' ? 'شاهد' : 'Watch', active: screen === 'watch', onClick: () => setScreen('watch'), testId: 'button-mobile-earn' },
+            { icon: 'tg', label: 'Telegram', active: screen === 'telegram-tasks', onClick: () => setScreen('telegram-tasks'), testId: 'button-mobile-telegram-tasks' },
+            { icon: 'tt', label: 'TikTok', active: screen === 'tiktok-tasks' || screen === 'tiktok-task', onClick: () => setScreen('tiktok-tasks'), testId: 'button-mobile-tiktok-tasks' },
+            { icon: 'ad', label: language === 'ar' ? 'الإعلانات' : 'Ads', active: screen === 'ads', onClick: () => setScreen('ads'), testId: 'button-mobile-ads' },
+            { icon: 'cup', label: language === 'ar' ? 'الإنجازات' : 'Goals', active: screen === 'achievements', onClick: () => setScreen('achievements'), testId: 'button-mobile-achievements' },
+            { icon: 'wal', label: language === 'ar' ? 'السحب' : 'Withdraw', active: screen === 'withdraw', onClick: () => setScreen('withdraw'), testId: 'button-mobile-earnings' },
+            { icon: 'more', label: language === 'ar' ? 'المزيد' : 'More', active: ['more', 'publish', 'store', 'withdraw-history'].includes(screen), onClick: () => setScreen('more'), testId: 'button-mobile-more' },
+          ]} />}
         </div>
       </div>
       {selectedVideo && <WatchPanel video={selectedVideo} progress={progress} isPlaying={isPlaying} completed={completed} session={watchSession} onOpenVideo={() => {
