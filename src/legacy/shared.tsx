@@ -559,7 +559,7 @@ function Sidebar({
         </nav>
       </div>
       <div className="mt-auto">
-        {mode !== 'admin' && <div className="mb-4 rounded-2xl bg-[#0e2452] p-4 text-white">
+        {mode !== 'admin' && <div className="paper-card paper-card--blue mb-4 rounded-2xl bg-[#0e2452] p-4 text-white">
           <div className="mb-3 flex items-center justify-between">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10"><Sparkles className="h-4 w-4 text-cyan-300" /></span>
             <span className="text-[10px] font-semibold text-blue-200">ميزة جديدة</span>
@@ -597,7 +597,7 @@ function ToastViewport({ toasts, onDismiss }: { toasts: ToastMessage[]; onDismis
   return (
     <div className="pointer-events-none fixed inset-x-4 top-4 z-[90] flex flex-col items-center gap-3 sm:inset-x-auto sm:right-6 sm:items-end" dir={dir} aria-live="polite">
       {toasts.map((toast) => (
-        <div key={toast.id} data-testid={`toast-${toast.id}`} role={toast.tone === 'warning' ? 'alert' : 'status'} className="pointer-events-auto flex w-full max-w-[410px] items-start gap-3 rounded-2xl border border-white/10 bg-[#0e2452] p-4 text-start text-white shadow-[0_16px_40px_rgba(14,36,82,.28)] backdrop-blur-md animate-rise">
+        <div key={toast.id} data-testid={`toast-${toast.id}`} role={toast.tone === 'warning' ? 'alert' : 'status'} className="paper-card paper-card--blue pointer-events-auto flex w-full max-w-[410px] items-start gap-3 rounded-2xl border border-white/10 bg-[#0e2452] p-4 text-start text-white shadow-[0_16px_40px_rgba(14,36,82,.28)] backdrop-blur-md animate-rise">
           <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${toast.tone === 'success' ? 'bg-emerald-400/15 text-emerald-300' : toast.tone === 'warning' ? 'bg-amber-300/15 text-amber-300' : 'bg-cyan-300/15 text-cyan-200'}`}>
             {toast.tone === 'success' ? <CheckCircle2 className="h-4 w-4" /> : toast.tone === 'warning' ? <Timer className="h-4 w-4" /> : <Info className="h-4 w-4" />}
           </span>
