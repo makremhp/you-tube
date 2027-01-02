@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useFrameState } from '@/lib/avatarFrame';
 import {
-  ArrowLeft,
-  ArrowRight,
   CirclePlay,
   Megaphone,
   UserRound,
@@ -80,7 +78,6 @@ export function LandingIntro({
 }: LandingIntroProps) {
   const isArabic = language === 'ar';
   const t = copy[language];
-  const DirectionArrow = isArabic ? ArrowLeft : ArrowRight;
   // الصورة والإطار يظهران معًا؛ وبعد 2.5 ثانية تظهر الصورة على أي حال.
   const { frame, known } = useFrameState();
   const [photoLoaded, setPhotoLoaded] = useState(false);
@@ -99,6 +96,12 @@ export function LandingIntro({
       dir={isArabic ? 'rtl' : 'ltr'}
       lang={language}
     >
+      <svg className="vr-sky" viewBox="0 0 390 300" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#cfdcc2" d="M0 0H390V262C320 300 262 232 185 250S60 300 0 258Z" />
+        <path fill="#dfe8d4" d="M0 0H390V226C330 196 285 262 196 232S72 190 0 232Z" />
+        <path fill="#eef2e5" d="M0 0H390V150C322 194 250 112 168 146S55 190 0 140Z" />
+      </svg>
+
       <header className="vr-header">
         <a className="vr-brand" href="#top" aria-label="VidReward">
           <span className="relative inline-flex shrink-0" style={{ opacity: avatarReady ? 1 : 0 }}>
@@ -133,53 +136,43 @@ export function LandingIntro({
         </button>
       </header>
 
-      <div className="vr-main" id="top">
-        <section className="vr-hero">
-          <p className="vr-eyebrow">{isReturning ? t.returningEyebrow : 'VidReward'}</p>
-          <h1>{isReturning ? t.returningTitle : t.title}</h1>
-          <p className="vr-subtitle">{isReturning ? t.returningSubtitle : t.subtitle}</p>
-        </section>
+      <section className="vr-hero" id="top">
+        <h1>{isReturning ? t.returningTitle : t.title}</h1>
+        <p>{isReturning ? t.returningSubtitle : t.subtitle}</p>
+      </section>
 
-        <section className="vr-choices" aria-label={t.title}>
-          <article className="vr-choice-card vr-viewer-card">
-            <span className="vr-choice-icon" aria-hidden="true">
-              <CirclePlay size={24} strokeWidth={1.8} />
-            </span>
-            <p className="vr-choice-label">{t.viewerLabel}</p>
-            <h2>{isReturning ? t.returningViewerTitle : t.viewerTitle}</h2>
-            <p className="vr-choice-body">{t.viewerBody}</p>
-            <button
-              type="button"
-              className="vr-button vr-button-primary"
-              onClick={() => onStart('earn')}
-              data-testid="button-start-earning"
-            >
-              {isReturning ? t.returningViewerButton : t.viewerButton}
-              <DirectionArrow size={17} aria-hidden="true" />
-            </button>
+      <section className="vr-cards" aria-label={t.title}>
+          <article className="vr-card vr-viewer">
+            <svg className="vr-paper" viewBox="0 0 354 250" preserveAspectRatio="none" aria-hidden="true">
+              <path fill="#1f7a4d" d="M0 30Q0 10 22 12C100 30 150 -6 230 8S320 22 354 6V226Q354 250 330 250H24Q0 250 0 226Z" />
+              <path fill="#57b47f" d="M0 30Q0 10 22 12C40 15 55 15 70 14C45 30 30 55 0 70Z" />
+            </svg>
+            <div className="vr-content">
+              <span className="vr-icon" aria-hidden="true"><CirclePlay size={22} strokeWidth={2} /></span>
+              <h2>{isReturning ? t.returningViewerTitle : t.viewerTitle}</h2>
+              <p>{t.viewerBody}</p>
+              <button type="button" className="vr-go" onClick={() => onStart('earn')} data-testid="button-start-earning">
+                {isReturning ? t.returningViewerButton : t.viewerButton}
+              </button>
+            </div>
           </article>
-
-          <article className="vr-choice-card vr-advertiser-card">
-            <span className="vr-choice-icon" aria-hidden="true">
-              <Megaphone size={24} strokeWidth={1.8} />
-            </span>
-            <p className="vr-choice-label">{t.advertiserLabel}</p>
-            <h2>{isReturning ? t.returningAdvertiserTitle : t.advertiserTitle}</h2>
-            <p className="vr-choice-body">{t.advertiserBody}</p>
-            <button
-              type="button"
-              className="vr-button vr-button-primary"
-              onClick={() => onStart('advertise')}
-              data-testid="button-start-advertising"
-            >
-              {isReturning ? t.returningAdvertiserButton : t.advertiserButton}
-              <DirectionArrow size={17} aria-hidden="true" />
-            </button>
+          <article className="vr-card vr-advertiser">
+            <svg className="vr-paper" viewBox="0 0 354 250" preserveAspectRatio="none" aria-hidden="true">
+              <path fill="#f5a623" d="M0 22Q0 0 22 4C95 24 180 26 250 10S335 -4 354 20V220C330 262 280 226 220 240S90 262 0 232Z" />
+              <path fill="#d9820b" d="M354 160C330 205 290 215 250 233C295 236 335 252 354 220Z" />
+            </svg>
+            <div className="vr-content">
+              <span className="vr-icon" aria-hidden="true"><Megaphone size={22} strokeWidth={2} /></span>
+              <h2>{isReturning ? t.returningAdvertiserTitle : t.advertiserTitle}</h2>
+              <p>{t.advertiserBody}</p>
+              <button type="button" className="vr-go" onClick={() => onStart('advertise')} data-testid="button-start-advertising">
+                {isReturning ? t.returningAdvertiserButton : t.advertiserButton}
+              </button>
+            </div>
           </article>
-        </section>
+      </section>
 
-        <p className="vr-note">{t.note}</p>
-      </div>
+      <p className="vr-note">{t.note}</p>
     </main>
   );
 }
