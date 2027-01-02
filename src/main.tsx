@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { retryFailedImages } from '@/lib/images';
 
 import './index.css';
+import './paper.css';
 
 retryFailedImages();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
