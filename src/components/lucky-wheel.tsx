@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Star, Ticket, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Star, Ticket, UserPlus, Zap } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 import { setRewardAdBusy } from '@/components/social-ad-rotator';
 import { setBrowseTaskActive } from '@/components/page-banner-ad';
@@ -44,19 +44,37 @@ export function LuckyWheelCard({ isArabic, blocked, onStart }: { isArabic: boole
   const [wheel, setWheel] = useState<Wheel | null>(null);
   // يُعاد التحميل بعد إغلاق صفحة العجلة (blocked يتغير عند فتحها وإغلاقها).
   useEffect(() => { apiGet<Wheel>('wheel').then(setWheel).catch(() => undefined); }, [blocked]);
+  const top = wheel?.prizes?.length ? Math.max(...wheel.prizes.map((p) => p.amount)) : 0.2;
+  const per = wheel?.invitesPerSpin || 2;
+  const done = wheel ? wheel.invited % per : 0;
   return (
-    <div className="rotate-1 drop-shadow-[0_6px_6px_rgba(28,38,80,.22)]">
-      <section data-testid="card-lucky-wheel" className="flex items-center gap-[10px] bg-[#FFF0C2] px-4 py-3 text-[#1C2650] [clip-path:polygon(20px_0,100%_0,100%_100%,0_100%,0_20px)]">
-        <img src={`${import.meta.env.BASE_URL}wheel-card.webp`} alt="" className="h-[46px] w-[46px] shrink-0 rounded-xl object-contain" />
+    <section data-testid="card-lucky-wheel" className="paper-card paper-card--gold relative isolate overflow-hidden rounded-2xl border border-amber-200/60 bg-[radial-gradient(circle_at_94%_0%,rgba(255,224,130,.45),transparent_8rem),linear-gradient(135deg,#8a6212_0%,#5a3d0c_55%,#2b1d08_100%)] p-3 text-white shadow-xl shadow-amber-950/20 transition duration-200 hover:-translate-y-0.5">
+      <div className="flex items-center gap-3 rounded-xl px-1.5 py-1">
+        <img src={`${import.meta.env.BASE_URL}wheel-card.webp`} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-lg" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-medium [font-family:Tajawal,sans-serif]">{isArabic ? 'عجلة الحظ' : 'Lucky wheel'}</h2>
-          <p className="text-[11px]">{isArabic ? `${wheel?.spins ?? 0} لفّات متاحة` : `${wheel?.spins ?? 0} spins available`}</p>
+          <div className="mb-1 flex items-center gap-2">
+            <span className="text-[9px] font-bold uppercase tracking-[.13em] text-amber-200">{isArabic ? 'لف واربح' : 'SPIN & EARN'}</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold text-amber-50/80">Stars</span>
+          </div>
+          <h2 className="truncate text-sm font-bold">{isArabic ? 'عجلة الحظ' : 'Lucky wheel'}</h2>
         </div>
-        <button type="button" disabled={blocked} onClick={onStart} className="min-h-11 shrink-0 bg-[#FFC94A] px-4 text-[14px] font-extrabold [clip-path:polygon(10px_0,100%_0,calc(100%_-_10px)_100%,0_100%)] active:scale-[.98] disabled:opacity-50">
-          {isArabic ? 'افتح' : 'Open'}
+        <span dir="ltr" className="shrink-0 rounded-xl bg-[#ffd76a] px-2.5 py-1.5 font-mono text-[10px] font-bold leading-4 text-[#2b1d08]">${top}</span>
+      </div>
+      <div className="mt-2 px-1">
+        <p className="truncate text-[11px] leading-4 text-amber-50/80">{isArabic ? `ادعُ ${per} أصدقاء للحصول على لفة مجانية.` : `Invite ${per} friends for a free spin.`}</p>
+        <div className="mb-1.5 mt-3 flex items-center justify-between text-[10px] font-semibold text-amber-50/80">
+          <span>{isArabic ? 'لفاتك' : 'Your spins'}: {wheel?.spins ?? 0}</span>
+          <span dir="ltr" className="font-mono">{done} / {per}</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full bg-[#ffd76a]" style={{ width: `${Math.max(2, (done / per) * 100)}%` }} /></div>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 px-1">
+        <span className="text-[10px] text-amber-50/65">{isArabic ? `اللفة المدفوعة: ${wheel?.stars ?? 5} نجوم` : `Paid spin: ${wheel?.stars ?? 5} Stars`}</span>
+        <button type="button" disabled={blocked} onClick={onStart} className="flex min-h-9 items-center gap-2 rounded-lg bg-[#ffd76a] px-3 text-[11px] font-bold text-[#2b1d08] active:scale-[.98] disabled:opacity-50">
+          <Zap size={14} />{isArabic ? 'ابدأ' : 'Start'}
         </button>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }
 
