@@ -213,7 +213,7 @@ type TransactionStatus = 'تم' | 'قيد المعالجة' | 'تم الإلغا
 type PaymentMethod = 'stars' | 'binance' | 'web3';
 type DepositMethod = 'stars' | 'web3';
 type WithdrawMethod = 'binance' | 'web3';
-type AppScreen = 'overview' | 'campaigns' | 'campaign-detail' | 'watch' | 'publish' | 'achievements' | 'store' | 'add' | 'deposit' | 'withdraw' | 'deposit-history' | 'withdraw-history' | 'telegram-tasks' | 'tiktok-tasks' | 'tiktok-task' | 'ads' | 'admin-overview' | 'admin-users' | 'admin-banned' | 'admin-deposits' | 'admin-withdrawals' | 'admin-campaigns' | 'admin-proofs' | 'admin-ads' | 'admin-ad-stats' | 'admin-settings' | 'admin-maintenance' | 'admin-notifications' | 'admin-notification-preview' | 'admin-notification-images' | 'admin-suspicious' | 'admin-audit' | 'admin-images' | 'admin-store';
+type AppScreen = 'overview' | 'campaigns' | 'campaign-detail' | 'watch' | 'publish' | 'achievements' | 'store' | 'more' | 'add' | 'deposit' | 'withdraw' | 'deposit-history' | 'withdraw-history' | 'telegram-tasks' | 'tiktok-tasks' | 'tiktok-task' | 'ads' | 'admin-overview' | 'admin-users' | 'admin-banned' | 'admin-deposits' | 'admin-withdrawals' | 'admin-campaigns' | 'admin-proofs' | 'admin-ads' | 'admin-ad-stats' | 'admin-settings' | 'admin-maintenance' | 'admin-notifications' | 'admin-notification-preview' | 'admin-notification-images' | 'admin-suspicious' | 'admin-audit' | 'admin-images' | 'admin-store';
 
 type DepositRecord = {
   id: string;
