@@ -202,8 +202,8 @@ export function PublishingSystemPage({
   };
 
   return (
-    <main className="paper-page mx-auto w-full max-w-[1180px] overflow-hidden px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
-      <section className="animate-rise relative overflow-hidden rounded-[26px] bg-[#0e2452] px-5 py-7 text-white shadow-[0_5px_16px_rgba(14,36,82,.12)] md:px-8 md:py-8">
+    <main className="mx-auto w-full max-w-[1180px] overflow-hidden px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+      <section className="paper-card paper-card--blue animate-rise relative overflow-hidden rounded-[26px] bg-[#0e2452] px-5 py-7 text-white shadow-[0_5px_16px_rgba(14,36,82,.12)] md:px-8 md:py-8">
         <div className="grid-dots absolute inset-0 opacity-15" />
         <div className="absolute -left-14 -top-20 h-56 w-56 rounded-full border border-cyan-200/15" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">

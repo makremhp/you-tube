@@ -32,7 +32,7 @@ export function CreatorOverview({
   const todayLabel = new Intl.DateTimeFormat(isArabic ? 'ar' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   const monthlyBars = Array.from({ length: 12 }, () => 0);
   return (
-    <main className="paper-page mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <section className="animate-rise flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#1557ee]"><span className="h-1.5 w-1.5 rounded-full bg-[#23bdc9]" /> {todayLabel}</div>
@@ -60,7 +60,7 @@ export function CreatorOverview({
       </section>
 
       <section className="mt-5">
-        <div className="rounded-[22px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)]">
+        <div className="paper-card paper-card--blue rounded-[22px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)]">
           <div className="flex items-center justify-between"><span className="text-xs font-bold text-blue-100">{t('أداء هذا الشهر')}</span><BarChart3 className="h-5 w-5 text-cyan-300" /></div>
           <div className="mt-6 flex items-end justify-between">
             <div><div className="text-3xl font-bold">{completedTotal.toLocaleString(isArabic ? 'ar' : 'en-US')}</div><div className="mt-1 text-[11px] text-blue-100/60">{t('إكمالات الفيديو')}</div></div>

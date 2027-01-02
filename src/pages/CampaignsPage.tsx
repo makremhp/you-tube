@@ -89,7 +89,7 @@ export function CampaignsPage({
         { icon: CheckCircle2, label: 'الحملات النشطة', value: formatCount(visiblePlatformCampaigns.filter((campaign) => campaign.status === 'نشط').length), tone: 'sand' as const },
       ];
   return (
-    <main className="paper-page mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="mx-auto w-full max-w-[1370px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <section className="animate-rise flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#1557ee]"><span className="h-1.5 w-1.5 rounded-full bg-[#23bdc9]" /> الثلاثاء، ٢٤ ديسمبر ٢٠٢٤</div>
@@ -222,7 +222,7 @@ export function CampaignsPage({
           </div>
         </div>
 
-        <div className="relative overflow-hidden rounded-[22px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)] md:p-7">
+        <div className="paper-card paper-card--blue relative overflow-hidden rounded-[22px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)] md:p-7">
           <div className="absolute -left-14 -top-14 h-40 w-40 rounded-full border border-cyan-300/15" />
           <div className="absolute -left-2 top-2 h-16 w-16 rounded-full border border-cyan-300/15" />
           <div className="relative">

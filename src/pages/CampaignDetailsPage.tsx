@@ -83,7 +83,7 @@ export function CampaignDetailsPage({
   const openLabel = platform === 'youtube' ? 'فتح رابط YouTube' : platform === 'telegram' ? 'فتح قناة Telegram' : 'فتح حساب TikTok';
 
   return (
-    <main dir={dir} className="paper-page mx-auto w-full max-w-[1120px] px-4 pb-28 pt-6 md:px-8 md:pt-9 lg:px-10 lg:pb-12">
+    <main dir={dir} className="mx-auto w-full max-w-[1120px] px-4 pb-28 pt-6 md:px-8 md:pt-9 lg:px-10 lg:pb-12">
       <Button type="button" data-testid="button-campaign-details-back" onClick={onBack} variant="ghost" size="fit" className="mb-5 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-slate-500">
         <ArrowDownLeft className="h-4 w-4" /> العودة إلى إعلاناتي
       </Button>
@@ -155,7 +155,7 @@ export function CampaignDetailsPage({
               <div className="mt-5">
                 <ProgressBar percent={requestedViews ? deliveredViews / requestedViews * 100 : 0} label={`${formatCount(deliveredViews)} / ${formatCount(requestedViews)} مشاهدة`} />
               </div>
-              <div className="mt-5 rounded-2xl bg-[#0e2452] p-5 text-white">
+              <div className="paper-card paper-card--blue mt-5 rounded-2xl bg-[#0e2452] p-5 text-white">
                 <div className="flex items-center justify-between"><div className="text-xs text-blue-100/75">المصروف حتى الآن</div><Eye className="h-5 w-5 text-cyan-300/70" /></div>
                 <div data-testid="value-campaign-spent" className="mt-1 text-3xl font-extrabold">${spent.toFixed(2)}</div>
               </div>
@@ -175,7 +175,7 @@ export function CampaignDetailsPage({
               {platform === 'telegram' && status === 'بانتظار تحقق البوت' && (
                 <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-800">لن يظهر الإعلان للمستخدمين حتى يُضاف البوت مشرفًا على القناة ويتم التحقق منه.</p>
               )}
-              <div className="mt-5 rounded-2xl bg-[#0e2452] p-5 text-white">
+              <div className="paper-card paper-card--blue mt-5 rounded-2xl bg-[#0e2452] p-5 text-white">
                 <div className="flex items-center justify-between"><div className="text-xs text-blue-100/75">ميزانية الحملة</div><DollarSign className="h-5 w-5 text-cyan-300/70" /></div>
                 <div data-testid="value-campaign-detail-budget" className="mt-1 text-3xl font-extrabold">${campaign.price.toFixed(2)}</div>
                 <div className="mt-2 flex items-center gap-4 text-[11px] text-blue-100/70"><span className="flex items-center gap-1"><Target className="h-3.5 w-3.5" /> {formatCount(target)} {audienceWord}</span><span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> {formatCount(completedCount)}</span><span className="flex items-center gap-1"><Link2 className="h-3.5 w-3.5" /> {platformLabel}</span></div>

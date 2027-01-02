@@ -149,7 +149,7 @@ export function DepositPage({
   const statusLabel = invoiceStatus === 'completed' ? t('تم التأكيد تلقائيًا') : invoiceStatus === 'expired' ? t('انتهت صلاحية الفاتورة') : t('جاري المعالجة');
 
   return (
-    <main className="paper-page mx-auto w-full max-w-[1080px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
+    <main className="mx-auto w-full max-w-[1080px] px-4 pb-28 pt-7 md:px-8 md:pt-10 lg:px-10 lg:pb-12" dir={dir}>
       <div className="mb-7">
         <div className="text-xs font-semibold text-[#1557ee]">{t('إدارة الإعلانات')} / {t('إيداع')}</div>
         <h1 className="mt-2 font-display text-2xl font-bold text-[#12234b] md:text-3xl">{t('إيداع رصيد الإعلانات')}</h1>
@@ -181,7 +181,7 @@ export function DepositPage({
              {error && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-center text-xs font-bold leading-5 text-rose-600">{error}</div>}
                <Button type="button" data-testid="button-create-invoice" onClick={createInvoice} disabled={!validAmount} loading={isCreatingInvoice} loadingLabel={t('جاري إنشاء الفاتورة...')} variant="primary" size="lg" className="mt-6 flex w-full items-center justify-center gap-2 text-sm font-bold disabled:bg-slate-200 disabled:text-slate-400"><FileText className="h-4 w-4" /> {t('إنشاء فاتورة الإيداع')}</Button>
           </section>
-           <section className="relative overflow-hidden rounded-[24px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)] md:p-8">
+           <section className="paper-card paper-card--blue relative overflow-hidden rounded-[24px] bg-[#0e2452] p-6 text-white shadow-[0_15px_34px_rgba(14,36,82,.16)] md:p-8">
               <div className="flex items-center justify-between"><span className="text-xs font-bold text-blue-100">{t('الرصيد الحالي')}</span><WalletArtwork method="balance" size="sm" className="h-12 w-12" /></div>
             <div className="mt-7 text-4xl font-bold tracking-tight">${advertiserBalance.toFixed(2)}</div>
             <p className="mt-2 text-xs leading-5 text-blue-100/65">الرصيد الذي يمكنك استخدامه لتمويل إعلاناتك. ستظهر الإيداعات بعد التحقق التلقائي.</p>
@@ -231,7 +231,7 @@ export function DepositPage({
                 <p className="text-[10px] font-semibold leading-4 text-slate-400">{invoice.method === 'stars' ? t('اضغط زر الدفع أسفل الفاتورة لإكمال الدفع داخل Telegram.') : t('استخدم شبكة Polygon وأرسل المبلغ المحدد.')}</p>
             </div>
           </div>
-            {invoice.method === 'stars' && invoiceStatus === 'pending' && <Button type="button" data-testid="button-pay-stars" onClick={openStarsInvoice} aria-label={t('اضغط لفتح رابط دفع Telegram وإكمال الدفع')} variant="primary" size="lg" className="payment-link-button group mt-5 flex w-full items-center gap-3 rounded-2xl border border-[#0f48d0] bg-[#1557ee] px-4 py-3.5 text-start text-white">
+            {invoice.method === 'stars' && invoiceStatus === 'pending' && <Button type="button" data-testid="button-pay-stars" onClick={openStarsInvoice} aria-label={t('اضغط لفتح رابط دفع Telegram وإكمال الدفع')} variant="primary" size="lg" className="paper-card paper-card--blue payment-link-button group mt-5 flex w-full items-center gap-3 rounded-2xl border border-[#0f48d0] bg-[#1557ee] px-4 py-3.5 text-start text-white">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15"><WalletArtwork method="stars" size="sm" className="h-8 w-8" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold">{t('ادفع بالنجوم')}</span>
