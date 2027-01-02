@@ -33,3 +33,24 @@
 .paper-card--red{--p:#ffe1d4}.paper-card--violet{--p:#ebe0ff}.paper-card--gold{--p:#fff0c7}
 .paper-card :not(button,button *,img){color:#2b2f55!important}
 .paper-card [class*="bg-white/"]{background-color:#fff!important}
+
+/* عنوان الصفحة ظاهر في الرأس الورقي، فلا نكرره */
+.paper-ui h1.font-display.text-2xl:not([data-testid]):not(.paper-card h1),.paper-ui div:has(+h1.font-display.text-2xl:not([data-testid]):not(.paper-card h1)),.paper-ui h1.font-display.text-2xl:not([data-testid]):not(.paper-card h1)+p{display:none}
+
+/* البطاقات البيضاء: ورق ملون بزاوية مطوية */
+.paper-ui :is(section,article,div):is(.bg-white,[class*="bg-white "]):is([class*="rounded-2xl"],[class*="rounded-3xl"],[class*="rounded-[2"],[class*="rounded-[1"]):is([class*=" p-"],[class^="p-"],[class*=" px-"]){--p:#dcecff;--f:#93bdf2;background:linear-gradient(135deg,#fdfdff 13px,var(--f) 13px 20px,var(--p) 20px)!important;border:0!important;border-radius:3px 7px 4px 8px!important;box-shadow:0 2px 2px #17214a1a,0 11px 18px -8px #17214a55!important}
+.paper-ui :is(section,article,div):is(.bg-white,[class*="bg-white "]):nth-of-type(4n+2){--p:#fff0c7;--f:#f2cd6b}
+.paper-ui :is(section,article,div):is(.bg-white,[class*="bg-white "]):nth-of-type(4n+3){--p:#d9f4e2;--f:#8fd3a8}
+.paper-ui :is(section,article,div):is(.bg-white,[class*="bg-white "]):nth-of-type(4n){--p:#ebe0ff;--f:#bca0ee}
+/* الأزرار والحقول */
+.paper-ui button[class*=" bg-[#1557ee]"],.paper-ui button[class*="bg-[linear-gradient"]{background:#2b2f55!important;color:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;clip-path:polygon(2% 0,100% 8%,98% 100%,0 92%)}
+.paper-ui :is(input,textarea,select){background-color:#fff!important;border-color:transparent!important;border-radius:3px!important;box-shadow:inset 0 3px 5px #17214a1f,0 0 0 1px #17214a14}
+.paper-card [class*="bg-white"]{background:#fff!important;box-shadow:none!important}
+/* لافتة الرصيد في الرأس */
+.paper-hero{height:215px}
+.paper-hero__title{background:none;box-shadow:none;clip-path:none;rotate:none;color:#fff;top:12px;padding:0;font-size:25px;text-shadow:0 3px 0 #2d6fb8;max-width:60%}
+.paper-hero__sign{position:absolute;inset-inline-start:16px;top:66px;width:180px;padding:12px;text-align:center;background:#fff8e8;color:#2b2f55;font-size:12px;font-weight:700;rotate:3deg;box-shadow:0 7px 10px #17214a33;clip-path:polygon(2% 6%,40% 0,100% 3%,97% 96%,55% 100%,3% 95%)}
+.paper-hero__sign b{display:block;font:700 28px Lemonada,sans-serif;color:#1f9d6b}
+.paper-hero__art{top:52px}
+
+.paper-ui .paper-dup,.paper-ui div:has(>.paper-dup){display:none}
